@@ -105,3 +105,24 @@ private func withTemporaryDirectory(_ body: (URL) async throws -> Void) async th
     let dpi = try #require(properties[kCGImagePropertyDPIWidth] as? Double)
     #expect(abs(dpi - 144) < 0.1)
 }
+
+@Test func loweringTheLimitDeletesTheOldest() async throws {
+    try await withTemporaryDirectory { directory in
+        let store = CaptureStore(directory: directory, limit: 10)
+        let documents = (0..<5).map { makeDocument(at: Double($0)) }
+        for document in documents { _ = try await store.save(document, imageData: Data()) }
+        #expect(try await store.excess(over: 2) == 3)
+        #expect(try await store.excess(over: 50) == 0)
+        #expect(try await store.all().count == 5)
+        try await store.setLimit(2)
+        #expect(try await store.all().map(\.document.id) == [documents[4].id, documents[3].id])
+    }
+}
+
+@Test func shortcutsNeedAModifierUnlessFunctionKeys() {
+    #expect(!Shortcut(keyCode: 0, modifiers: []).isSafe(isFunctionKey: false))
+    #expect(!Shortcut(keyCode: 0, modifiers: .shift).isSafe(isFunctionKey: false))
+    #expect(Shortcut(keyCode: 0, modifiers: [.shift, .option]).isSafe(isFunctionKey: false))
+    #expect(Shortcut(keyCode: 96, modifiers: []).isSafe(isFunctionKey: true))
+    #expect(Shortcut.Modifiers([.command, .shift, .control, .option]).symbols == "⌃⌥⇧⌘")
+}

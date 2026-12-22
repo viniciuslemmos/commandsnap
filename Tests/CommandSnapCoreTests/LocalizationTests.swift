@@ -8,6 +8,10 @@ private struct Catalog: Decodable {
     let strings: [String: Entry]
 }
 
+private func placeholders(in text: String) -> [String] {
+    text.matches(of: /%(\d+\$)?(@|lld)/).map { String($0.output.0) }.sorted()
+}
+
 /// Every string must exist in every language, with the same placeholders.
 @Test(arguments: ["Localizable", "InfoPlist"])
 func catalogIsFullyTranslated(name: String) throws {
@@ -21,7 +25,7 @@ func catalogIsFullyTranslated(name: String) throws {
             let value = entry.localizations[language]?.stringUnit.value ?? ""
             #expect(!value.isEmpty, "\(language) is missing “\(key)”")
             #expect(
-                value.components(separatedBy: "%@").count == english.components(separatedBy: "%@").count,
+                placeholders(in: value) == placeholders(in: english),
                 "\(language) has different placeholders in “\(key)”"
             )
         }

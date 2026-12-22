@@ -1,27 +1,31 @@
 import Carbon.HIToolbox
+import CommandSnapCore
 
 /// Global shortcuts through the Carbon API, which needs no Accessibility permission.
 final class HotKeyCenter {
-    /// ⇧⌘, like the built-in macOS screenshots.
-    static let modifiers = UInt32(cmdKey | shiftKey)
-
     private var actions: [UInt32: () -> Void] = [:]
     private var references: [EventHotKeyRef] = []
     private var handler: EventHandlerRef?
     private let signature: OSType = 0x434D_5350 // "CMSP"
 
-    /// Registers ⇧⌘ + key. Returns `false` if the shortcut is unavailable.
-    func register(keyCode: UInt32, id: UInt32, action: @escaping () -> Void) -> Bool {
+    /// Returns `false` if the shortcut is unavailable.
+    func register(_ shortcut: Shortcut, id: UInt32, action: @escaping () -> Void) -> Bool {
         guard installHandlerIfNeeded() else { return false }
         var reference: EventHotKeyRef?
         let status = RegisterEventHotKey(
-            keyCode, Self.modifiers, EventHotKeyID(signature: signature, id: id),
+            UInt32(shortcut.keyCode), UInt32(shortcut.carbonModifiers), EventHotKeyID(signature: signature, id: id),
             GetApplicationEventTarget(), 0, &reference
         )
         guard status == noErr, let reference else { return false }
         references.append(reference)
         actions[id] = action
         return true
+    }
+
+    func unregisterAll() {
+        references.forEach { UnregisterEventHotKey($0) }
+        references = []
+        actions = [:]
     }
 
     private func installHandlerIfNeeded() -> Bool {

@@ -4,6 +4,12 @@ import CommandSnapCore
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let hotKeys = HotKeyCenter()
     private let coordinator = CaptureCoordinator()
+    private let preferences = Preferences.shared
+    private lazy var recording = ShortcutRecording(preferences: preferences)
+    private lazy var settings = SettingsWindowController(
+        preferences: preferences, recording: recording, coordinator: coordinator
+    )
+    private var commandItems: [CaptureCommand: NSMenuItem] = [:]
     private var statusItem: NSStatusItem?
     private var shortcutsItem: NSMenuItem?
     private var recentItem: NSMenuItem?
@@ -11,6 +17,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         installStatusItem()
         installHotKeys()
+        warnAboutUnavailableShortcuts()
+        preferences.onShortcutsChange = { [weak self] in self?.installHotKeys() }
+        recording.onActiveChange = { [weak self] active in
+            if active { self?.hotKeys.unregisterAll() } else { self?.installHotKeys() }
+        }
         if ScreenPermission.isGranted {
             explainShortcutsOnce()
         } else {
@@ -31,8 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for command in CaptureCommand.allCases {
             let item = addItem(command.title, symbol: command.symbol, action: #selector(capture(_:)), to: menu)
             item.representedObject = command.rawValue
-            item.keyEquivalent = command.keyEquivalent
-            item.keyEquivalentModifierMask = [.command, .shift]
+            commandItems[command] = item
         }
         shortcutsItem = addItem(
             String(localized: "Free Up macOS Shortcuts…"), symbol: "keyboard", action: #selector(explainShortcuts), to: menu
@@ -45,6 +55,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         addItem(String(localized: "Show History in Finder"), symbol: "clock", action: #selector(openHistory), to: menu)
         addItem(String(localized: "Delete History…"), symbol: "trash", action: #selector(clearHistory), to: menu)
         menu.addItem(.separator())
+        addItem(String(localized: "Settings…"), symbol: "gearshape", action: #selector(showSettings), to: menu)
+            .keyEquivalent = ","
         addItem(String(localized: "About CommandSnap"), symbol: "info.circle", action: #selector(showAbout), to: menu)
         let quit = menu.addItem(
             withTitle: String(localized: "Quit CommandSnap"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"
@@ -94,13 +106,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func explainShortcuts() { SystemShortcuts.explain() }
 
     private func installHotKeys() {
-        let failed = CaptureCommand.allCases.filter { command in
-            !hotKeys.register(keyCode: command.keyCode, id: command.hotKeyID) { [coordinator] in
-                coordinator.start(command)
-            }
-        }
+        hotKeys.unregisterAll()
+        preferences.unavailable = Set(CaptureCommand.allCases.filter { command in
+            let shortcut = preferences.shortcuts[command]
+            commandItems[command]?.keyEquivalent = shortcut?.menuKey ?? ""
+            commandItems[command]?.keyEquivalentModifierMask = shortcut?.menuModifiers ?? []
+            guard let shortcut else { return false }
+            return !hotKeys.register(shortcut, id: command.hotKeyID) { [coordinator] in coordinator.start(command) }
+        })
+    }
+
+    private func warnAboutUnavailableShortcuts() {
+        let failed = CaptureCommand.allCases.filter(preferences.unavailable.contains)
         guard !failed.isEmpty else { return }
-        let keys = failed.map { "⇧⌘\($0.keyEquivalent)" }.joined(separator: ", ")
+        let keys = failed.compactMap { preferences.shortcuts[$0]?.displayName }.joined(separator: ", ")
         Alerts.show(
             title: String(localized: "Some shortcuts are unavailable"),
             message: String(localized: "Another app already uses \(keys). You can still capture from the menu bar.")
@@ -129,12 +148,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             title: String(localized: "Delete the capture history?"),
             message: String(localized: """
                 Captures in the history will be permanently deleted. \
-                Screenshots you saved to the Pictures folder are not affected.
+                Screenshots you saved are not affected.
                 """),
             action: String(localized: "Delete")
         )
         if confirmed { coordinator.clearHistory() }
     }
+
+    @objc func showSettings() { settings.show() }
 
     @objc func showAbout() {
         NSApp.activate()

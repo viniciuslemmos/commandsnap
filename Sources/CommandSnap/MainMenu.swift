@@ -7,12 +7,14 @@ enum MainMenu {
         add(to: main, title: "CommandSnap", items: [
             item(String(localized: "About CommandSnap"), #selector(AppDelegate.showAbout)),
             .separator(),
+            item(String(localized: "Settings…"), #selector(AppDelegate.showSettings), ","),
+            .separator(),
             item(String(localized: "Hide CommandSnap"), #selector(NSApplication.hide(_:)), "h"),
             .separator(),
             item(String(localized: "Quit CommandSnap"), #selector(NSApplication.terminate(_:)), "q"),
         ])
         add(to: main, title: String(localized: "File"), items: [
-            item(String(localized: "Save to Pictures"), #selector(EditorWindowController.saveDocument(_:)), "s"),
+            item(String(localized: "Save"), #selector(EditorWindowController.saveDocument(_:)), "s"),
             .separator(),
             item(String(localized: "Close"), #selector(NSWindow.performClose(_:)), "w"),
         ])

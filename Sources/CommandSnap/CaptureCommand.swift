@@ -1,6 +1,7 @@
 import Carbon.HIToolbox
+import CommandSnapCore
 
-/// The three capture modes, with their ⇧⌘3, ⇧⌘4 and ⇧⌘5 shortcuts.
+/// The three capture modes. By default they use ⇧⌘3, ⇧⌘4 and ⇧⌘5, like macOS.
 enum CaptureCommand: String, CaseIterable {
     case screen, area, window
 
@@ -20,20 +21,13 @@ enum CaptureCommand: String, CaseIterable {
         }
     }
 
-    var keyEquivalent: String {
-        switch self {
-        case .screen: "3"
-        case .area: "4"
-        case .window: "5"
+    var defaultShortcut: Shortcut {
+        let keyCode = switch self {
+        case .screen: kVK_ANSI_3
+        case .area: kVK_ANSI_4
+        case .window: kVK_ANSI_5
         }
-    }
-
-    var keyCode: UInt32 {
-        switch self {
-        case .screen: UInt32(kVK_ANSI_3)
-        case .area: UInt32(kVK_ANSI_4)
-        case .window: UInt32(kVK_ANSI_5)
-        }
+        return Shortcut(keyCode: keyCode, modifiers: [.shift, .command])
     }
 
     var hotKeyID: UInt32 { UInt32(Self.allCases.firstIndex(of: self)!) + 1 }

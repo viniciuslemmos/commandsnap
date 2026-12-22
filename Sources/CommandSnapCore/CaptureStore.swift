@@ -15,12 +15,23 @@ public struct StoredCapture: Sendable, Equatable {
 /// Local history. Each capture is a folder with the original image and a `document.json`.
 public actor CaptureStore {
     public nonisolated let directory: URL
-    private let limit: Int
+    private var limit: Int
     private static let documentName = "document.json"
 
     public init(directory: URL, limit: Int = 100) {
         self.directory = directory
         self.limit = max(1, limit)
+    }
+
+    /// How many captures would be deleted with a new limit.
+    public func excess(over newLimit: Int) throws -> Int {
+        max(0, try captureFolders().count - max(1, newLimit))
+    }
+
+    /// Changes the limit and deletes the oldest captures beyond it.
+    public func setLimit(_ newLimit: Int) throws {
+        limit = max(1, newLimit)
+        try removeOldCaptures()
     }
 
     public func save(_ document: CaptureDocument, imageData: Data) throws -> StoredCapture {

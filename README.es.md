@@ -19,6 +19,7 @@
 - Editor con flechas, líneas, formas, texto, numeración, desenfoque y recorte
 - Anotaciones siempre editables: vuelve a abrir una captura reciente y continúa donde la dejaste
 - Historial local, con la app y la ventana de origen de cada captura
+- Ajustes de atajos, carpeta de capturas, tamaño del historial y apertura al iniciar sesión
 - Inglés, portugués y español, según el idioma de tu Mac
 
 | Atajo | Acción |
@@ -27,9 +28,11 @@
 | ⇧⌘4 | Capturar un área |
 | ⇧⌘5 | Capturar una ventana |
 
+Puedes cambiarlos en **Ajustes… › Atajos**, en el menú de la barra de menús.
+
 Durante la selección, **Espacio** alterna entre área y ventana, y **Esc** cancela.
 
-Son los mismos atajos de las capturas nativas de macOS, que tienen prioridad. Para usarlos en CommandSnap, abre **Ajustes del Sistema › Teclado › Atajos de teclado… › Capturas de pantalla** y desactiva los de macOS.
+Los atajos predeterminados son los mismos de las capturas nativas de macOS, que tienen prioridad. Para usarlos en CommandSnap, abre **Ajustes del Sistema › Teclado › Atajos de teclado… › Capturas de pantalla** y desactiva los de macOS.
 
 ## Editor
 
@@ -62,10 +65,10 @@ Para ejecutar las pruebas: `swift test`.
 
 ## Dónde se guardan los archivos
 
-- **Capturas guardadas:** `~/Imágenes/CommandSnap` (`~/Pictures/CommandSnap` en Terminal)
+- **Capturas guardadas:** `~/Imágenes/CommandSnap` (`~/Pictures/CommandSnap` en Terminal), o la carpeta que elijas en Ajustes
 - **Historial:** `~/Library/Application Support/CommandSnap/Captures`
 
-El historial conserva automáticamente las 100 capturas más recientes, sin cifrado propio. Guarda las imágenes originales sin las anotaciones, incluidas las partes que desenfocaste o recortaste; las imágenes copiadas o guardadas desde el editor no contienen esas partes. Para borrarlo, usa **Eliminar historial…** en el menú. La app no envía nada por internet.
+El historial conserva automáticamente las 100 capturas más recientes (puedes elegir de 10 a 500 en Ajustes), sin cifrado propio. Guarda las imágenes originales sin las anotaciones, incluidas las partes que desenfocaste o recortaste; las imágenes copiadas o guardadas desde el editor no contienen esas partes. Para borrarlo, usa **Eliminar historial…** en el menú. La app no envía nada por internet.
 
 ## Estructura del proyecto
 
@@ -75,7 +78,7 @@ El historial conserva automáticamente las 100 capturas más recientes, sin cifr
 
 ## Próximos pasos
 
-- Preferencias, OCR, fijar capturas en la pantalla, instalador y actualizaciones automáticas
+- OCR, fijar capturas en la pantalla, instalador y actualizaciones automáticas
 
 ## Licencia
 

@@ -19,6 +19,7 @@
 - Editor with arrows, lines, shapes, text, numbering, blur and crop
 - Annotations stay editable: reopen a recent capture and pick up where you left off
 - Local history, with the app and window each capture came from
+- Settings for shortcuts, the save folder, history size and opening at login
 - English, Portuguese and Spanish, following your Mac's language
 
 | Shortcut | Action |
@@ -27,9 +28,11 @@
 | ⇧⌘4 | Capture an area |
 | ⇧⌘5 | Capture a window |
 
+You can change them in **Settings… › Shortcuts**, from the menu bar menu.
+
 While selecting, **Space** switches between area and window, and **Esc** cancels.
 
-These are the same shortcuts as the built-in macOS screenshots, which take priority. To use them in CommandSnap, open **System Settings › Keyboard › Keyboard Shortcuts… › Screenshots** and turn off the macOS ones.
+The default shortcuts are the same as those of the built-in macOS screenshots, which take priority. To use them in CommandSnap, open **System Settings › Keyboard › Keyboard Shortcuts… › Screenshots** and turn off the macOS ones.
 
 ## Editor
 
@@ -62,10 +65,10 @@ To run the tests: `swift test`.
 
 ## Where files are stored
 
-- **Saved screenshots:** `~/Pictures/CommandSnap`
+- **Saved screenshots:** `~/Pictures/CommandSnap`, or the folder you choose in Settings
 - **History:** `~/Library/Application Support/CommandSnap/Captures`
 
-The history automatically keeps the 100 most recent captures, without encryption of its own. It stores the original images without annotations, including any parts you blurred or cropped out; images copied or saved from the editor don't contain those parts. To erase it, choose **Delete History…** from the menu. The app sends nothing over the internet.
+The history automatically keeps the 100 most recent captures (you can choose from 10 to 500 in Settings), without encryption of its own. It stores the original images without annotations, including any parts you blurred or cropped out; images copied or saved from the editor don't contain those parts. To erase it, choose **Delete History…** from the menu. The app sends nothing over the internet.
 
 ## Project structure
 
@@ -75,7 +78,7 @@ The history automatically keeps the 100 most recent captures, without encryption
 
 ## Roadmap
 
-- Preferences, OCR, pinning captures to the screen, an installer and automatic updates
+- OCR, pinning captures to the screen, an installer and automatic updates
 
 ## License
 

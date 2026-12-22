@@ -19,6 +19,7 @@
 - Editor com setas, linhas, formas, texto, numeração, desfoque e recorte
 - Anotações sempre editáveis: reabra uma captura recente e continue de onde parou
 - Histórico local, com o app e a janela de origem de cada captura
+- Ajustes de atalhos, pasta das capturas, tamanho do histórico e abertura ao iniciar a sessão
 - Inglês, português e espanhol, conforme o idioma do seu Mac
 
 | Atalho | Ação |
@@ -27,9 +28,11 @@
 | ⇧⌘4 | Capturar uma área |
 | ⇧⌘5 | Capturar uma janela |
 
+Você pode trocá-los em **Ajustes… › Atalhos**, no menu da barra de menus.
+
 Durante a seleção, **Espaço** alterna entre área e janela, e **Esc** cancela.
 
-São os mesmos atalhos da captura nativa do macOS, que tem prioridade. Para usá-los no CommandSnap, abra **Ajustes do Sistema › Teclado › Atalhos de Teclado… › Capturas de Tela** e desative os do macOS.
+Os atalhos padrão são os mesmos da captura nativa do macOS, que tem prioridade. Para usá-los no CommandSnap, abra **Ajustes do Sistema › Teclado › Atalhos de Teclado… › Capturas de Tela** e desative os do macOS.
 
 ## Editor
 
@@ -62,10 +65,10 @@ Para rodar os testes: `swift test`.
 
 ## Onde ficam os arquivos
 
-- **Capturas salvas:** `~/Imagens/CommandSnap` (`~/Pictures/CommandSnap` no Terminal)
+- **Capturas salvas:** `~/Imagens/CommandSnap` (`~/Pictures/CommandSnap` no Terminal), ou a pasta que você escolher nos Ajustes
 - **Histórico:** `~/Library/Application Support/CommandSnap/Captures`
 
-O histórico guarda automaticamente as 100 capturas mais recentes, sem criptografia própria. As imagens originais ficam nele sem as anotações, inclusive as partes que você desfocou ou recortou; a imagem copiada ou salva pelo editor não contém essas partes. Para apagá-lo, use **Apagar Histórico…** no menu. O app não envia nada pela internet.
+O histórico guarda automaticamente as 100 capturas mais recentes (você pode escolher de 10 a 500 nos Ajustes), sem criptografia própria. As imagens originais ficam nele sem as anotações, inclusive as partes que você desfocou ou recortou; a imagem copiada ou salva pelo editor não contém essas partes. Para apagá-lo, use **Apagar Histórico…** no menu. O app não envia nada pela internet.
 
 ## Estrutura do projeto
 
@@ -75,7 +78,7 @@ O histórico guarda automaticamente as 100 capturas mais recentes, sem criptogra
 
 ## Próximos passos
 
-- Preferências, OCR, fixar capturas na tela, instalador e atualizações automáticas
+- OCR, fixar capturas na tela, instalador e atualizações automáticas
 
 ## Licença
 

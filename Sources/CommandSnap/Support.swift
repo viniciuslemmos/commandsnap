@@ -3,12 +3,14 @@ import CommandSnapCore
 
 enum AppFolders {
     /// Screenshots saved by the user.
-    static let saved = URL.picturesDirectory.appending(path: "CommandSnap", directoryHint: .isDirectory)
+    static var saved: URL { Preferences.shared.saveFolder }
     /// Internal history, with metadata and annotations.
     static let history = URL.applicationSupportDirectory
         .appending(path: "CommandSnap/Captures", directoryHint: .isDirectory)
 
-    /// Saves to the Pictures folder without overwriting existing files.
+    static var savedMessage: String { String(localized: "Saved to \(saved.displayName)") }
+
+    /// Saves to the chosen folder without overwriting existing files.
     static func save(png data: Data, named fileName: String) throws -> URL {
         try FileManager.default.createDirectory(at: saved, withIntermediateDirectories: true)
         let url = FileNaming.availableURL(for: fileName, in: saved)
@@ -69,6 +71,26 @@ enum ScreenPermission {
               let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
         else { return }
         NSWorkspace.shared.open(url)
+    }
+}
+
+extension URL {
+    /// Name as shown in the Finder, such as “Imagens” for Pictures in Portuguese.
+    var displayName: String { FileManager.default.displayName(atPath: path(percentEncoded: false)) }
+}
+
+/// Shows the app in the Dock and the app switcher while it has regular windows.
+enum DockPresence {
+    private static var windows: Set<ObjectIdentifier> = []
+
+    static func windowOpened(_ window: NSWindow) {
+        windows.insert(ObjectIdentifier(window))
+        NSApp.setActivationPolicy(.regular)
+    }
+
+    static func windowClosed(_ window: NSWindow) {
+        windows.remove(ObjectIdentifier(window))
+        if windows.isEmpty { NSApp.setActivationPolicy(.accessory) }
     }
 }
 

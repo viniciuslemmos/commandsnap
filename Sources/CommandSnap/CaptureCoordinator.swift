@@ -10,7 +10,9 @@ final class CaptureCoordinator {
     /// Most recent captures, to reopen in the editor.
     private(set) var recent: [StoredCapture] = []
 
-    init(store: CaptureStore = CaptureStore(directory: AppFolders.history)) {
+    init(store: CaptureStore = CaptureStore(
+        directory: AppFolders.history, limit: Preferences.shared.historyLimit
+    )) {
         self.store = store
         refreshRecent()
     }
@@ -42,6 +44,32 @@ final class CaptureCoordinator {
                     title: String(localized: "Couldn’t delete the history"), message: error.localizedDescription
                 )
             }
+        }
+    }
+
+    /// Asks before deleting captures. Returns `false` if nothing changed.
+    func changeHistoryLimit(to limit: Int) async -> Bool {
+        do {
+            let excess = try await store.excess(over: limit)
+            if excess > 0 {
+                let confirmed = Alerts.confirm(
+                    title: String(localized: "Keep only the \(limit) most recent captures?"),
+                    message: String(localized: """
+                        The oldest captures in the history (\(excess)) will be permanently deleted. \
+                        Screenshots you saved are not affected.
+                        """),
+                    action: String(localized: "Delete")
+                )
+                guard confirmed else { return false }
+            }
+            try await store.setLimit(limit)
+            refreshRecent()
+            return true
+        } catch {
+            Alerts.show(
+                title: String(localized: "Couldn’t change the history size"), message: error.localizedDescription
+            )
+            return false
         }
     }
 

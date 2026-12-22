@@ -30,21 +30,16 @@ final class EditorPresenter {
             onDone(document, image, data)
         }
         let controller = EditorWindowController(model: model) { [weak self] in
+            if let window = self?.controllers[id]?.window { DockPresence.windowClosed(window) }
             self?.controllers[id] = nil
-            self?.updateActivationPolicy()
         }
         controllers[id] = controller
-        updateActivationPolicy()
+        if let window = controller.window { DockPresence.windowOpened(window) }
         NSApp.activate()
         controller.showWindow(nil)
     }
 
     func closeAll() { controllers.values.forEach { $0.close() } }
-
-    /// While the editor is open, the app shows up in the Dock and the app switcher.
-    private func updateActivationPolicy() {
-        NSApp.setActivationPolicy(controllers.isEmpty ? .accessory : .regular)
-    }
 }
 
 final class EditorWindowController: NSWindowController, NSWindowDelegate {
@@ -124,7 +119,7 @@ struct EditorView: View {
                 Button("Copy", systemImage: "doc.on.doc", action: model.copy)
                     .help("Copy image (⌘C)")
                 Button("Save", systemImage: "square.and.arrow.down", action: model.save)
-                    .help("Save to Pictures (⌘S)")
+                    .help("Save image (⌘S)")
             }
             // Pushes Done to the trailing edge, away from the other buttons.
             if #available(macOS 26, *) {

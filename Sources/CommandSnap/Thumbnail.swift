@@ -128,7 +128,7 @@ final class ThumbnailModel {
     func save() {
         do {
             _ = try AppFolders.save(png: data, named: capture.document.imageFileName)
-            finish(String(localized: "Saved to Pictures"))
+            finish(AppFolders.savedMessage)
         } catch {
             Alerts.show(title: String(localized: "Couldn’t save"), message: error.localizedDescription)
         }

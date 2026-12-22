@@ -10,16 +10,17 @@ enum SystemShortcuts {
               let hotKeys = list?.takeRetainedValue() as? [[String: Any]]
         else { return [] }
         return CaptureCommand.allCases.filter { command in
-            hotKeys.contains { hotKey in
+            guard let shortcut = Preferences.shared.shortcuts[command] else { return false }
+            return hotKeys.contains { hotKey in
                 hotKey[kHISymbolicHotKeyEnabled as String] as? Bool == true
-                    && hotKey[kHISymbolicHotKeyCode as String] as? Int == Int(command.keyCode)
-                    && hotKey[kHISymbolicHotKeyModifiers as String] as? Int == Int(HotKeyCenter.modifiers)
+                    && hotKey[kHISymbolicHotKeyCode as String] as? Int == shortcut.keyCode
+                    && hotKey[kHISymbolicHotKeyModifiers as String] as? Int == shortcut.carbonModifiers
             }
         }
     }
 
     static func explain() {
-        let keys = conflicts.map { "⇧⌘\($0.keyEquivalent)" }.joined(separator: ", ")
+        let keys = conflicts.compactMap { Preferences.shared.shortcuts[$0]?.displayName }.joined(separator: ", ")
         let alert = NSAlert()
         alert.messageText = String(localized: "Free up the shortcuts for CommandSnap")
         alert.informativeText = String(localized: """

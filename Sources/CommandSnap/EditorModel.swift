@@ -298,12 +298,15 @@ final class EditorModel {
     func save() {
         export { model, _, data in
             do {
-                if let url = model.savedURL {
-                    try data.write(to: url, options: .atomic)
+                let url: URL
+                if let saved = model.savedURL {
+                    try data.write(to: saved, options: .atomic)
+                    url = saved
                 } else {
-                    model.savedURL = try AppFolders.save(png: data, named: model.document.imageFileName)
+                    url = try AppFolders.save(png: data, named: model.document.imageFileName)
+                    model.savedURL = url
                 }
-                model.show(String(localized: "Saved to Pictures"))
+                model.show(String(localized: "Saved to \(url.deletingLastPathComponent().displayName)"))
             } catch {
                 Alerts.show(title: String(localized: "Couldn’t save"), message: error.localizedDescription)
             }
