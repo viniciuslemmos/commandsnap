@@ -30,7 +30,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .ellipse: "circle"
         case .text: "textformat"
         case .step: "1.circle"
-        case .blur: "eye.slash"
+        case .blur: "checkerboard.rectangle"
         case .crop: "crop"
         }
     }

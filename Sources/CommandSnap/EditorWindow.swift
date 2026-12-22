@@ -126,7 +126,12 @@ struct EditorView: View {
                 Button("Save", systemImage: "square.and.arrow.down", action: model.save)
                     .help("Save to Pictures (⌘S)")
             }
-            if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
+            // Pushes Done to the trailing edge, away from the other buttons.
+            if #available(macOS 26, *) {
+                ToolbarSpacer(.flexible, placement: .primaryAction)
+            } else {
+                ToolbarItem(placement: .primaryAction) { Spacer() }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button("Done", action: model.done)
                     .buttonStyle(.borderedProminent)
@@ -199,18 +204,7 @@ struct EditorView: View {
         HStack(spacing: 4) {
             Button("Zoom Out", systemImage: "minus.magnifyingglass") { model.performZoom?(.zoomOut) }
                 .help("Zoom Out")
-            Menu {
-                Button("Zoom to Fit") { model.performZoom?(.fit) }
-                Button("Actual Size") { model.performZoom?(.scale(1)) }
-                Divider()
-                ForEach([0.25, 0.5, 2, 4], id: \.self) { value in
-                    Button { model.performZoom?(.scale(value)) } label: { Text(value, format: .percent) }
-                }
-            } label: {
-                Text(model.zoom, format: .percent.precision(.fractionLength(0))).monospacedDigit()
-            }
-            .frame(width: 76)
-            .accessibilityLabel("Zoom")
+            ZoomMenu(model: model).frame(width: 80)
             Button("Zoom In", systemImage: "plus.magnifyingglass") { model.performZoom?(.zoomIn) }
                 .help("Zoom In")
         }
@@ -222,6 +216,54 @@ struct EditorView: View {
             get: { Color(nsColor: NSColor(hex: model.colorHex)) },
             set: { model.setColor(NSColor($0).hex) }
         )
+    }
+}
+
+/// Shows the current zoom and offers common levels.
+private struct ZoomMenu: NSViewRepresentable {
+    let model: EditorModel
+
+    func makeCoordinator() -> Coordinator { Coordinator(model: model) }
+
+    func makeNSView(context: Context) -> NSPopUpButton {
+        let button = NSPopUpButton(frame: .zero, pullsDown: true)
+        button.setAccessibilityLabel(String(localized: "Zoom"))
+        let menu = NSMenu()
+        // A pull-down button shows its first item as the title.
+        menu.addItem(NSMenuItem())
+        let fit = menu.addItem(
+            withTitle: String(localized: "Zoom to Fit"), action: #selector(Coordinator.fit), keyEquivalent: ""
+        )
+        fit.target = context.coordinator
+        menu.addItem(.separator())
+        for value in [0.25, 0.5, 0.75, 1, 1.5, 2, 4] {
+            let title = value == 1 ? String(localized: "Actual Size") : Self.percent(value)
+            let item = menu.addItem(withTitle: title, action: #selector(Coordinator.scale(_:)), keyEquivalent: "")
+            item.target = context.coordinator
+            item.representedObject = value
+        }
+        button.menu = menu
+        return button
+    }
+
+    func updateNSView(_ button: NSPopUpButton, context: Context) {
+        button.menu?.items.first?.title = Self.percent(model.zoom)
+    }
+
+    private static func percent(_ value: Double) -> String {
+        value.formatted(.percent.precision(.fractionLength(0)))
+    }
+
+    final class Coordinator: NSObject {
+        private let model: EditorModel
+
+        init(model: EditorModel) { self.model = model }
+
+        @objc func fit() { model.performZoom?(.fit) }
+
+        @objc func scale(_ sender: NSMenuItem) {
+            if let value = sender.representedObject as? Double { model.performZoom?(.scale(value)) }
+        }
     }
 }
 
