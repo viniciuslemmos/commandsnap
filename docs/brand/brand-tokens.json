@@ -1,0 +1,64 @@
+{
+  "brand": "CommandSnap",
+  "version": "1.0",
+  "slogan": {
+    "en": "Capture without limits.",
+    "pt-BR": "Capture sem limites."
+  },
+  "colors": {
+    "brand": "#1A51DE",
+    "brand_dark_mode": "#6994FF",
+    "ink": "#0B1320",
+    "paper": "#F5F7FC",
+    "white": "#FFFFFF",
+    "muted": "#64748B",
+    "line": "#DCE3EF",
+    "muted_dark": "#94A3B8",
+    "pro": "#6554E8",
+    "pro_tint": "#EEEBFF",
+    "brand_tint": "#EAF0FF",
+    "on_brand_light": "#FFFFFF",
+    "on_brand_dark": "#0B1320",
+    "dark_surface": "#152235",
+    "success": "#087F60",
+    "danger": "#B33140"
+  },
+  "typography": {
+    "web": [
+      "Inter",
+      "-apple-system",
+      "system-ui",
+      "sans-serif"
+    ],
+    "native": "system",
+    "weights": [
+      400,
+      600,
+      700
+    ],
+    "size_px": {
+      "display": 40,
+      "heading": 26,
+      "body": 15,
+      "caption": 12
+    }
+  },
+  "radius_px": {
+    "button": 8,
+    "card": 12,
+    "panel": 16
+  },
+  "space_px": [
+    4,
+    8,
+    12,
+    16,
+    24,
+    32,
+    48
+  ],
+  "brand_architecture": {
+    "community": "CommandSnap Community",
+    "pro": "CommandSnap Pro"
+  }
+}

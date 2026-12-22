@@ -1,4 +1,5 @@
 import AppKit
+import CommandSnapCore
 
 enum AppFolders {
     /// Prints salvos pelo usuário.
@@ -6,6 +7,25 @@ enum AppFolders {
     /// Histórico interno, com metadados e anotações.
     static let history = URL.applicationSupportDirectory
         .appending(path: "CommandSnap/Captures", directoryHint: .isDirectory)
+
+    /// Salva na pasta Imagens sem sobrescrever arquivos existentes.
+    static func save(png data: Data, named fileName: String) throws -> URL {
+        try FileManager.default.createDirectory(at: saved, withIntermediateDirectories: true)
+        let url = FileNaming.availableURL(for: fileName, in: saved)
+        try data.write(to: url, options: .withoutOverwriting)
+        return url
+    }
+}
+
+enum Clipboard {
+    static func copy(png data: Data) -> Bool {
+        let item = NSPasteboardItem()
+        item.setData(data, forType: .png)
+        // Alguns apps mais antigos só aceitam TIFF.
+        if let tiff = NSBitmapImageRep(data: data)?.tiffRepresentation { item.setData(tiff, forType: .tiff) }
+        NSPasteboard.general.clearContents()
+        return NSPasteboard.general.writeObjects([item])
+    }
 }
 
 enum Alerts {

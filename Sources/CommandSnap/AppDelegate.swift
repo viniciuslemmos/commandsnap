@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let coordinator = CaptureCoordinator()
     private var statusItem: NSStatusItem?
     private var shortcutsItem: NSMenuItem?
+    private var recentItem: NSMenuItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installStatusItem()
@@ -19,9 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func installStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(
-            systemSymbolName: "camera.viewfinder", accessibilityDescription: "CommandSnap"
-        )
+        item.button?.image = Brand.menuBarIcon
         item.menu = makeMenu()
         statusItem = item
     }
@@ -39,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             "Liberar atalhos do macOS…", symbol: "keyboard", action: #selector(explainShortcuts), to: menu
         )
         menu.addItem(.separator())
+        recentItem = addItem("Editar captura recente", symbol: "pencil.tip.crop.circle", action: nil, to: menu)
         addItem("Abrir pasta de prints", symbol: "folder", action: #selector(openSavedFolder), to: menu)
         addItem("Mostrar histórico no Finder", symbol: "clock", action: #selector(openHistory), to: menu)
         addItem("Apagar histórico…", symbol: "trash", action: #selector(clearHistory), to: menu)
@@ -52,7 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @discardableResult
-    private func addItem(_ title: String, symbol: String, action: Selector, to menu: NSMenu) -> NSMenuItem {
+    private func addItem(_ title: String, symbol: String, action: Selector?, to menu: NSMenu) -> NSMenuItem {
         let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
         item.target = self
         item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
@@ -61,7 +61,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// O item só aparece enquanto o macOS ainda usa os mesmos atalhos.
     func menuNeedsUpdate(_ menu: NSMenu) {
+        guard menu == statusItem?.menu else { return }
         shortcutsItem?.isHidden = SystemShortcuts.conflicts.isEmpty
+
+        let submenu = NSMenu()
+        for (index, capture) in coordinator.recent.enumerated() {
+            let metadata = capture.document.metadata
+            let time = metadata.capturedAt.formatted(date: .abbreviated, time: .shortened)
+            let title = [metadata.source?.appName, time].compactMap(\.self).joined(separator: " — ")
+            let item = submenu.addItem(withTitle: title, action: #selector(editRecent(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = index
+        }
+        recentItem?.submenu = submenu
+        recentItem?.isEnabled = !coordinator.recent.isEmpty
+    }
+
+    @objc private func editRecent(_ sender: NSMenuItem) {
+        guard coordinator.recent.indices.contains(sender.tag) else { return }
+        coordinator.edit(coordinator.recent[sender.tag])
     }
 
     private func explainShortcutsOnce() {
@@ -114,8 +132,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if confirmed { coordinator.clearHistory() }
     }
 
-    @objc private func showAbout() {
+    @objc func showAbout() {
         NSApp.activate()
-        NSApp.orderFrontStandardAboutPanel(nil)
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: Brand.credits])
     }
 }

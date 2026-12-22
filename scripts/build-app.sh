@@ -13,6 +13,13 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/CommandSnap"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 cp LICENSE "$app/Contents/Resources/LICENSE"
+cp Resources/MenuBarIcon.svg "$app/Contents/Resources/MenuBarIcon.svg"
+
+# Ícone do app e cor de destaque (AppIcon.icns e Assets.car).
+xcrun actool Resources/Assets.xcassets --compile "$app/Contents/Resources" \
+    --app-icon AppIcon --accent-color AccentColor \
+    --platform macosx --target-device mac --minimum-deployment-target 14.0 \
+    --output-partial-info-plist build/assets-info.plist --errors --warnings >/dev/null
 
 # Um certificado estável mantém a permissão de Gravação de Tela entre compilações.
 identity="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | awk '/Apple Development|Developer ID Application/ {print $2; exit}')}"

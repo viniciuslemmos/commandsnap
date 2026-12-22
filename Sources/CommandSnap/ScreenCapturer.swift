@@ -28,9 +28,11 @@ enum ScreenCapturer {
         guard let display = content.displays.first(where: { $0.displayID == displayID }) else {
             throw CaptureError.displayNotFound
         }
-        // As janelas do próprio app (miniaturas e seleção) nunca aparecem no print.
-        let ownApp = content.applications.filter { $0.processID == getpid() }
-        let filter = SCContentFilter(display: display, excludingApplications: ownApp, exceptingWindows: [])
+        // Miniaturas e seleção nunca aparecem no print; o editor é uma janela comum e aparece.
+        let ownPanels = content.windows.filter {
+            $0.owningApplication?.processID == getpid() && $0.windowLayer != 0
+        }
+        let filter = SCContentFilter(display: display, excludingWindows: ownPanels)
         let scale = CGFloat(filter.pointPixelScale)
 
         let bounds = display.frame

@@ -2,9 +2,9 @@ import AppKit
 import CommandSnapCore
 import SwiftUI
 
-/// Mostra as miniaturas empilhadas no canto inferior esquerdo da tela.
+/// Mostra as miniaturas empilhadas no canto inferior esquerdo da tela onde está o ponteiro.
 final class ThumbnailPresenter {
-    static let size = CGSize(width: 232, height: 188)
+    static let size = CGSize(width: 288, height: 208)
     private static let margin: CGFloat = 20
     private static let spacing: CGFloat = 12
     private static let maximum = 4
@@ -12,15 +12,17 @@ final class ThumbnailPresenter {
     private struct Entry {
         let id: UUID
         let panel: NSPanel
-        let screen: NSScreen
     }
 
-    private var entries: [Entry] = []
+    private var entries: [Entry] = [] { didSet { updateMonitors() } }
+    private var screen: NSScreen?
+    private var monitors: [Any] = []
 
-    func show(_ capture: StoredCapture, image: CGImage, data: Data, on screen: NSScreen?) {
-        guard let screen else { return }
+    func show(_ capture: StoredCapture, image: CGImage, data: Data, onEdit: @escaping () -> Void) {
         let id = capture.document.id
-        let model = ThumbnailModel(capture: capture, image: image, data: data) { [weak self] in self?.close(id) }
+        let model = ThumbnailModel(
+            capture: capture, image: image, data: data, onEdit: onEdit
+        ) { [weak self] in self?.close(id) }
 
         let panel = NSPanel(
             contentRect: CGRect(origin: .zero, size: Self.size),
@@ -35,8 +37,9 @@ final class ThumbnailPresenter {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         panel.contentView = FirstMouseHostingView(rootView: ThumbnailView(model: model))
 
-        entries.insert(Entry(id: id, panel: panel, screen: screen), at: 0)
+        entries.insert(Entry(id: id, panel: panel), at: 0)
         while entries.count > Self.maximum { entries.removeLast().panel.orderOut(nil) }
+        screen = NSScreen.underPointer
         layout()
         panel.orderFrontRegardless()
     }
@@ -52,15 +55,37 @@ final class ThumbnailPresenter {
         layout()
     }
 
-    /// A mais recente fica embaixo; cada tela tem sua própria pilha.
+    /// Observa o ponteiro só enquanto há miniaturas. Não exige permissão de Acessibilidade.
+    private func updateMonitors() {
+        if entries.isEmpty {
+            monitors.forEach(NSEvent.removeMonitor)
+            monitors = []
+        } else if monitors.isEmpty {
+            // Arrastes não geram `mouseMoved`, então a miniatura fica parada enquanto é arrastada.
+            let global = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in
+                self?.follow(to: NSScreen.underPointer)
+            }
+            let local = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] event in
+                self?.follow(to: NSScreen.underPointer)
+                return event
+            }
+            monitors = [global, local].compactMap(\.self)
+        }
+    }
+
+    func follow(to newScreen: NSScreen?) {
+        guard let newScreen, newScreen.displayID != screen?.displayID else { return }
+        screen = newScreen
+        layout()
+    }
+
+    /// A mais recente fica embaixo.
     private func layout() {
-        var heights: [NSScreen: CGFloat] = [:]
+        guard let area = screen?.visibleFrame else { return }
+        var origin = CGPoint(x: area.minX + Self.margin, y: area.minY + Self.margin)
         for entry in entries {
-            let area = entry.screen.visibleFrame
-            let offset = heights[entry.screen, default: 0]
-            let origin = CGPoint(x: area.minX + Self.margin, y: area.minY + Self.margin + offset)
             entry.panel.setFrame(CGRect(origin: origin, size: Self.size), display: true)
-            heights[entry.screen] = offset + Self.size.height + Self.spacing
+            origin.y += Self.size.height + Self.spacing
         }
     }
 }
@@ -71,22 +96,19 @@ final class ThumbnailModel {
     let image: CGImage
     private(set) var status: String?
     private let data: Data
+    private let onEdit: () -> Void
     private let onClose: () -> Void
 
-    init(capture: StoredCapture, image: CGImage, data: Data, onClose: @escaping () -> Void) {
+    init(capture: StoredCapture, image: CGImage, data: Data, onEdit: @escaping () -> Void, onClose: @escaping () -> Void) {
         self.capture = capture
         self.image = image
         self.data = data
+        self.onEdit = onEdit
         self.onClose = onClose
     }
 
     func copy() {
-        let item = NSPasteboardItem()
-        item.setData(data, forType: .png)
-        // Alguns apps mais antigos só aceitam TIFF.
-        if let tiff = NSBitmapImageRep(data: data)?.tiffRepresentation { item.setData(tiff, forType: .tiff) }
-        NSPasteboard.general.clearContents()
-        guard NSPasteboard.general.writeObjects([item]) else {
+        guard Clipboard.copy(png: data) else {
             return Alerts.show(title: "Não foi possível copiar", message: "Tente novamente.")
         }
         finish("Copiado")
@@ -94,13 +116,16 @@ final class ThumbnailModel {
 
     func save() {
         do {
-            try FileManager.default.createDirectory(at: AppFolders.saved, withIntermediateDirectories: true)
-            let url = FileNaming.availableURL(for: capture.document.imageFileName, in: AppFolders.saved)
-            try data.write(to: url, options: .withoutOverwriting)
+            _ = try AppFolders.save(png: data, named: capture.document.imageFileName)
             finish("Salvo em Imagens")
         } catch {
             Alerts.show(title: "Não foi possível salvar", message: error.localizedDescription)
         }
+    }
+
+    func edit() {
+        onClose()
+        onEdit()
     }
 
     func close() { onClose() }
@@ -134,6 +159,7 @@ struct ThumbnailView: View {
                     .frame(height: 24)
             } else {
                 HStack {
+                    Button("Editar", systemImage: "pencil.tip.crop.circle", action: model.edit)
                     Button("Copiar", systemImage: "doc.on.doc", action: model.copy)
                     Button("Salvar", systemImage: "square.and.arrow.down", action: model.save)
                     Spacer()
@@ -152,7 +178,7 @@ struct ThumbnailView: View {
 }
 
 /// Liquid Glass no macOS 26 ou mais novo; material padrão do sistema nos anteriores.
-private struct SystemPanelBackground: ViewModifier {
+struct SystemPanelBackground: ViewModifier {
     func body(content: Content) -> some View {
         if #available(macOS 26, *) {
             content.glassEffect(.regular, in: .rect(cornerRadius: 18))

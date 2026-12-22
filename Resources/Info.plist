@@ -4,6 +4,8 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key><string>pt-BR</string>
 	<key>CFBundleExecutable</key><string>CommandSnap</string>
+	<key>CFBundleIconFile</key><string>AppIcon</string>
+	<key>CFBundleIconName</key><string>AppIcon</string>
 	<key>CFBundleIdentifier</key><string>app.commandsnap.mac</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 	<key>CFBundleName</key><string>CommandSnap</string>
@@ -12,6 +14,7 @@
 	<key>CFBundleVersion</key><string>1</string>
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>LSUIElement</key><true/>
+	<key>NSAccentColorName</key><string>AccentColor</string>
 	<key>NSHumanReadableCopyright</key><string>Software livre sob a licença GPLv3.</string>
 </dict>
 </plist>

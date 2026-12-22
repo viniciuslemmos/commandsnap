@@ -1,0 +1,252 @@
+import CoreGraphics
+import CoreText
+import Foundation
+
+/// Desenha a captura com suas anotações. O editor e a exportação usam o mesmo código,
+/// então o arquivo final é igual ao que aparece na tela.
+public enum AnnotationRenderer {
+    /// Imagem final, já recortada, na resolução original.
+    public static func render(_ document: CaptureDocument, base: CGImage) throws -> CGImage {
+        let scale = document.metadata.scale
+        let full = CGRect(x: 0, y: 0, width: base.width, height: base.height)
+        var output = full
+        if let crop = document.crop?.cgRect {
+            let pixels = CGRect(
+                x: crop.minX * scale, y: crop.minY * scale, width: crop.width * scale, height: crop.height * scale
+            ).integral.intersection(full)
+            if !pixels.isEmpty { output = pixels }
+        }
+        guard let context = makeContext(width: Int(output.width), height: Int(output.height), like: base) else {
+            throw ImageExportError.encodingFailed
+        }
+        // Origem em cima e unidades em pontos, como no modelo.
+        context.translateBy(x: -output.minX, y: output.height + output.minY)
+        context.scaleBy(x: scale, y: -scale)
+        draw(document.annotations, base: base, scale: scale, in: context)
+        guard let image = context.makeImage() else { throw ImageExportError.encodingFailed }
+        return image
+    }
+
+    /// Espera um contexto com origem em cima e unidades em pontos da imagem.
+    /// - Parameter hidden: anotação omitida (por exemplo, um texto em edição).
+    public static func draw(
+        _ annotations: [Annotation], base: CGImage, scale: Double, in context: CGContext, hidden: UUID? = nil
+    ) {
+        let size = CGSize(width: Double(base.width) / scale, height: Double(base.height) / scale)
+        draw(base, in: CGRect(origin: .zero, size: size), context: context)
+
+        // O desfoque age sobre a imagem, por isso fica sempre abaixo das outras anotações.
+        for annotation in annotations where annotation.kind == .blur {
+            drawBlur(annotation.rect, base: base, scale: scale, in: context)
+        }
+        var step = 0
+        for annotation in annotations where annotation.kind != .blur {
+            if annotation.kind == .step { step += 1 }
+            guard annotation.id != hidden else { continue }
+            context.saveGState()
+            draw(annotation, step: step, in: context)
+            context.restoreGState()
+        }
+    }
+
+    // MARK: - Formas
+
+    private static func draw(_ annotation: Annotation, step: Int, in context: CGContext) {
+        let color = color(fromHex: annotation.colorHex)
+        context.setStrokeColor(color)
+        context.setFillColor(color)
+        context.setLineWidth(annotation.lineWidth)
+        context.setLineCap(.round)
+        context.setLineJoin(.round)
+
+        switch annotation.kind {
+        case .line:
+            context.strokeLineSegments(between: [annotation.start.cgPoint, annotation.end.cgPoint])
+        case .arrow:
+            drawArrow(annotation, in: context)
+        case .rectangle:
+            context.stroke(annotation.rect)
+        case .ellipse:
+            context.strokeEllipse(in: annotation.rect)
+        case .text:
+            drawText(
+                annotation.text ?? "", at: annotation.start.cgPoint, fontSize: annotation.fontSize,
+                color: color, in: context
+            )
+        case .step:
+            context.fillEllipse(in: annotation.bounds)
+            let fontSize = annotation.stepRadius * 1.15
+            let size = textSize("\(step)", fontSize: fontSize)
+            let origin = CGPoint(x: annotation.start.x - size.width / 2, y: annotation.start.y - size.height / 2)
+            let white = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
+            let black = CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)
+            drawText("\(step)", at: origin, fontSize: fontSize, color: isLight(color) ? black : white, in: context)
+        case .blur:
+            break
+        }
+    }
+
+    private static func drawArrow(_ annotation: Annotation, in context: CGContext) {
+        let start = annotation.start.cgPoint, end = annotation.end.cgPoint
+        let length = hypot(end.x - start.x, end.y - start.y)
+        guard length > 0 else { return }
+        let angle = atan2(end.y - start.y, end.x - start.x)
+        let head = min(annotation.lineWidth * 3 + 6, length)
+        func point(_ distance: Double, _ side: Double) -> CGPoint {
+            CGPoint(
+                x: end.x - cos(angle) * distance - sin(angle) * side,
+                y: end.y - sin(angle) * distance + cos(angle) * side
+            )
+        }
+        // A haste termina dentro da ponta, para não aparecer além dela.
+        if length > head { context.strokeLineSegments(between: [start, point(head * 0.8, 0)]) }
+        context.beginPath()
+        context.move(to: end)
+        context.addLine(to: point(head, head * 0.55))
+        context.addLine(to: point(head, -head * 0.55))
+        context.closePath()
+        context.fillPath()
+    }
+
+    // MARK: - Desfoque
+
+    /// Reduz a região a poucos blocos médios antes de ampliar. O detalhe original é descartado,
+    /// e não apenas borrado, então não pode ser recuperado a partir da imagem exportada.
+    private static func drawBlur(_ rect: CGRect, base: CGImage, scale: Double, in context: CGContext) {
+        let pixels = CGRect(
+            x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale
+        ).integral.intersection(CGRect(x: 0, y: 0, width: base.width, height: base.height))
+        guard !pixels.isEmpty, let region = base.cropping(to: pixels) else { return }
+
+        // Blocos de 12 a 40 pontos: maiores que as letras, inclusive as de títulos.
+        let block = min(max(min(pixels.width, pixels.height) / 2, 12 * scale), 40 * scale)
+        let columns = max(1, Int((pixels.width / block).rounded()))
+        let rows = max(1, Int((pixels.height / block).rounded()))
+        guard let image = averaged(region, columns: columns, rows: rows) else { return }
+
+        let target = CGRect(
+            x: pixels.minX / scale, y: pixels.minY / scale, width: pixels.width / scale, height: pixels.height / scale
+        )
+        context.saveGState()
+        context.clip(to: target)
+        // Sem isto, o original apareceria sob partes transparentes.
+        context.clear(target)
+        context.interpolationQuality = .high
+        draw(image, in: target, context: context)
+        context.restoreGState()
+    }
+
+    /// Média exata de cada bloco. A redução do Core Graphics não considera todos os pixels
+    /// e deixaria passar parte do conteúdo.
+    private static func averaged(_ image: CGImage, columns: Int, rows: Int) -> CGImage? {
+        let width = image.width, height = image.height
+        guard let source = makeContext(width: width, height: height, like: image),
+              let result = makeContext(width: columns, height: rows, like: image)
+        else { return nil }
+        source.setBlendMode(.copy)
+        source.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard let input = source.data?.assumingMemoryBound(to: UInt8.self),
+              let output = result.data?.assumingMemoryBound(to: UInt8.self)
+        else { return nil }
+
+        for row in 0..<rows {
+            let yRange = (row * height / rows)..<max((row + 1) * height / rows, row * height / rows + 1)
+            for column in 0..<columns {
+                let xRange = (column * width / columns)..<max((column + 1) * width / columns, column * width / columns + 1)
+                var red = 0, green = 0, blue = 0, alpha = 0
+                for y in yRange {
+                    var pixel = input + y * source.bytesPerRow + xRange.lowerBound * 4
+                    for _ in xRange {
+                        red += Int(pixel[0]); green += Int(pixel[1]); blue += Int(pixel[2]); alpha += Int(pixel[3])
+                        pixel += 4
+                    }
+                }
+                let count = xRange.count * yRange.count
+                let target = output + row * result.bytesPerRow + column * 4
+                target[0] = UInt8(red / count)
+                target[1] = UInt8(green / count)
+                target[2] = UInt8(blue / count)
+                target[3] = UInt8(alpha / count)
+            }
+        }
+        return result.makeImage()
+    }
+
+    // MARK: - Texto
+
+    public static func font(size: Double) -> CTFont {
+        CTFontCreateUIFontForLanguage(.emphasizedSystem, size, nil)
+            ?? CTFontCreateWithName("Helvetica-Bold" as CFString, size, nil)
+    }
+
+    public static func textSize(_ text: String, fontSize: Double) -> CGSize {
+        let font = font(size: fontSize)
+        let lines = lines(of: text, font: font, color: nil)
+        let width = lines.map { CTLineGetTypographicBounds($0, nil, nil, nil) }.max() ?? 0
+        return CGSize(width: width.rounded(.up), height: lineHeight(font) * Double(lines.count))
+    }
+
+    private static func drawText(
+        _ text: String, at origin: CGPoint, fontSize: Double, color: CGColor, in context: CGContext
+    ) {
+        let font = font(size: fontSize)
+        var baseline = origin.y + CTFontGetAscent(font)
+        context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+        for line in lines(of: text, font: font, color: color) {
+            context.textPosition = CGPoint(x: origin.x, y: baseline)
+            CTLineDraw(line, context)
+            baseline += lineHeight(font)
+        }
+    }
+
+    private static func lines(of text: String, font: CTFont, color: CGColor?) -> [CTLine] {
+        var attributes: [CFString: Any] = [kCTFontAttributeName: font]
+        if let color { attributes[kCTForegroundColorAttributeName] = color }
+        return text.components(separatedBy: "\n").map {
+            CTLineCreateWithAttributedString(
+                CFAttributedStringCreate(nil, $0 as CFString, attributes as CFDictionary)
+            )
+        }
+    }
+
+    private static func lineHeight(_ font: CTFont) -> Double {
+        (CTFontGetAscent(font) + CTFontGetDescent(font) + CTFontGetLeading(font)).rounded(.up)
+    }
+
+    // MARK: - Apoio
+
+    /// Desenha uma imagem em pé num contexto com origem em cima.
+    private static func draw(_ image: CGImage, in rect: CGRect, context: CGContext) {
+        context.saveGState()
+        context.translateBy(x: rect.minX, y: rect.maxY)
+        context.scaleBy(x: 1, y: -1)
+        context.draw(image, in: CGRect(origin: .zero, size: rect.size))
+        context.restoreGState()
+    }
+
+    private static func makeContext(width: Int, height: Int, like image: CGImage) -> CGContext? {
+        func make(_ space: CGColorSpace) -> CGContext? {
+            CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+        }
+        // Mantém o perfil de cor da tela; se ele não servir para desenho, usa sRGB.
+        if let space = image.colorSpace, space.model == .rgb, let context = make(space) { return context }
+        return CGColorSpace(name: CGColorSpace.sRGB).flatMap(make)
+    }
+
+    static func color(fromHex hex: String) -> CGColor {
+        let digits = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
+        let value = digits.count == 6 ? UInt32(digits, radix: 16) ?? 0xFF3B30 : 0xFF3B30
+        return CGColor(
+            srgbRed: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255,
+            blue: Double(value & 0xFF) / 255, alpha: 1
+        )
+    }
+
+    private static func isLight(_ color: CGColor) -> Bool {
+        guard let c = color.components, c.count >= 3 else { return false }
+        return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] > 0.65
+    }
+}

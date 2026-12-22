@@ -8,6 +8,10 @@ public enum ImageExportError: Error {
 }
 
 public enum ImageExport {
+    public static func load(_ url: URL) -> CGImage? {
+        CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
+    }
+
     /// Gera o PNG com o DPI correto, para colar no tamanho real em telas Retina.
     public static func png(from image: CGImage, scale: Double) throws -> Data {
         let data = NSMutableData()

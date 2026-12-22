@@ -23,6 +23,9 @@ public struct Point: Codable, Sendable, Equatable {
         self.x = x
         self.y = y
     }
+
+    public init(_ point: CGPoint) { self.init(x: point.x, y: point.y) }
+    public var cgPoint: CGPoint { CGPoint(x: x, y: y) }
 }
 
 public enum CaptureKind: String, Codable, Sendable {
@@ -78,11 +81,13 @@ public struct Annotation: Codable, Sendable, Equatable, Identifiable {
 
     public var id: UUID
     public var kind: Kind
-    /// Pontos relativos à imagem (origem no canto superior esquerdo).
+    /// Em pontos da imagem original (pixels ÷ escala), com origem no canto superior esquerdo.
+    /// Texto usa `start` como canto superior esquerdo; numeração, como centro.
     public var start: Point
     public var end: Point
     public var text: String?
     public var colorHex: String
+    /// Espessura do traço. Também define o tamanho do texto e da numeração.
     public var lineWidth: Double
 
     public init(
@@ -113,17 +118,21 @@ public struct CaptureDocument: Codable, Sendable, Equatable, Identifiable {
     public var imageFileName: String
     public var metadata: CaptureMetadata
     public var annotations: [Annotation]
+    /// Recorte em pontos da imagem original. `nil` mostra a imagem inteira.
+    public var crop: Rect?
 
     public init(
         id: UUID = UUID(),
         imageFileName: String,
         metadata: CaptureMetadata,
-        annotations: [Annotation] = []
+        annotations: [Annotation] = [],
+        crop: Rect? = nil
     ) {
         formatVersion = Self.currentFormatVersion
         self.id = id
         self.imageFileName = imageFileName
         self.metadata = metadata
         self.annotations = annotations
+        self.crop = crop
     }
 }

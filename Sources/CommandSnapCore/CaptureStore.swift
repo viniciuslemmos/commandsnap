@@ -28,8 +28,7 @@ public actor CaptureStore {
         let stored = StoredCapture(document: document, folder: folder)
         do {
             try imageData.write(to: stored.imageURL, options: .atomic)
-            try Self.encoder.encode(document)
-                .write(to: folder.appendingPathComponent(Self.documentName), options: .atomic)
+            try update(document, in: folder)
         } catch {
             try? FileManager.default.removeItem(at: folder)
             throw error
@@ -38,14 +37,27 @@ public actor CaptureStore {
         return stored
     }
 
+    /// Regrava só o `document.json`; a imagem original nunca muda.
+    public nonisolated func update(_ document: CaptureDocument, in folder: URL) throws {
+        try Self.encoder.encode(document)
+            .write(to: folder.appendingPathComponent(Self.documentName), options: .atomic)
+    }
+
+    /// Versão atual do documento em disco, ou a própria captura se não puder ser lida.
+    public nonisolated func reload(_ capture: StoredCapture) -> StoredCapture {
+        Self.load(capture.folder) ?? capture
+    }
+
     /// Capturas da mais recente para a mais antiga. Ignora pastas inválidas.
     public func all() throws -> [StoredCapture] {
-        try captureFolders().compactMap { folder in
-            guard let data = try? Data(contentsOf: folder.appendingPathComponent(Self.documentName)),
-                  let document = try? Self.decoder.decode(CaptureDocument.self, from: data)
-            else { return nil }
-            return StoredCapture(document: document, folder: folder)
-        }
+        try captureFolders().compactMap(Self.load)
+    }
+
+    private static func load(_ folder: URL) -> StoredCapture? {
+        guard let data = try? Data(contentsOf: folder.appendingPathComponent(documentName)),
+              let document = try? decoder.decode(CaptureDocument.self, from: data)
+        else { return nil }
+        return StoredCapture(document: document, folder: folder)
     }
 
     public func removeAll() throws {

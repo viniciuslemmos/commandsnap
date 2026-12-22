@@ -1,0 +1,29 @@
+/* CommandSnap brand system 1.0 */
+:root {
+  --brand: #1A51DE;
+  --brand-dark-mode: #6994FF;
+  --brand-tint: #EAF0FF;
+  --on-brand: #FFFFFF;
+  --ink: #0B1320;
+  --surface: #F5F7FC;
+  --white: #FFFFFF;
+  --muted: #64748B;
+  --border: #DCE3EF;
+  --pro-accent: #6554E8;
+  --pro-tint: #EEEBFF;
+  --dark-surface: #152235;
+  --success: #087F60;
+  --danger: #B33140;
+  --font-sans: Inter, -apple-system, system-ui, sans-serif;
+  --radius-button: 8px;
+  --radius-card: 12px;
+  --radius-panel: 16px;
+}
+[data-theme="dark"] {
+  --brand: #6994FF;
+  --on-brand: #0B1320;
+  --ink: #FFFFFF;
+  --surface: #0B1320;
+  --muted: #94A3B8;
+  --border: #27374D;
+}

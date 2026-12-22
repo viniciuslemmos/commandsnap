@@ -11,7 +11,7 @@ struct WindowInfo: Equatable {
 }
 
 enum WindowFinder {
-    /// Janelas comuns visíveis, da frente para trás, sem as do próprio CommandSnap.
+    /// Janelas comuns visíveis, da frente para trás. Miniaturas e seleção ficam em outra camada.
     static func visibleWindows() -> [WindowInfo] {
         let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
         guard let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] else { return [] }
@@ -20,7 +20,6 @@ enum WindowFinder {
                   (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
                   let id = info[kCGWindowNumber as String] as? CGWindowID,
                   let processID = info[kCGWindowOwnerPID as String] as? pid_t,
-                  processID != getpid(),
                   let bounds = info[kCGWindowBounds as String] as? NSDictionary,
                   let frame = CGRect(dictionaryRepresentation: bounds),
                   frame.width >= 40, frame.height >= 40
