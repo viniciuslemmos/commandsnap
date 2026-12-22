@@ -2,15 +2,17 @@ import CoreGraphics
 import Foundation
 
 extension Annotation {
-    /// Alças de ajuste. Nas formas retangulares, os quatro cantos; nas linhas, as duas pontas.
-    public enum Handle: Sendable, CaseIterable {
-        case start, end, startXEndY, endXStartY
+    /// Resize handles: the four corners of rectangular shapes, or the two ends of lines.
+    /// Curved arrows also have one in the middle, to bend them.
+    public enum Handle: Sendable {
+        case start, end, startXEndY, endXStartY, bend
     }
 
     public var handles: [Handle] {
         switch kind {
+        case .arrow where arrowStyle == .curved: [.start, .end, .bend]
         case .arrow, .line: [.start, .end]
-        case .rectangle, .ellipse, .blur: Handle.allCases
+        case .rectangle, .ellipse, .blur: [.start, .end, .startXEndY, .endXStartY]
         case .text, .step: []
         }
     }
@@ -21,6 +23,7 @@ extension Annotation {
         case .end: end.cgPoint
         case .startXEndY: CGPoint(x: start.x, y: end.y)
         case .endXStartY: CGPoint(x: end.x, y: start.y)
+        case .bend: curvePoint(at: 0.5)
         }
     }
 
@@ -30,7 +33,32 @@ extension Annotation {
         case .end: end = Point(point)
         case .startXEndY: start.x = point.x; end.y = point.y
         case .endXStartY: end.x = point.x; start.y = point.y
+        case .bend:
+            let dx = end.x - start.x, dy = end.y - start.y
+            let lengthSquared = dx * dx + dy * dy
+            guard lengthSquared > 0 else { return }
+            let mx = point.x - (start.x + end.x) / 2, my = point.y - (start.y + end.y) / 2
+            bend = min(max((mx * -dy + my * dx) / lengthSquared, -1.5), 1.5)
         }
+    }
+
+    public static let defaultBend = 0.2
+
+    /// Control point of the quadratic curve. It sits twice as far as the point the curve goes through.
+    var curveControl: CGPoint {
+        let offset = arrowStyle == .curved ? 2 * (bend ?? Self.defaultBend) : 0
+        return CGPoint(
+            x: (start.x + end.x) / 2 - (end.y - start.y) * offset,
+            y: (start.y + end.y) / 2 + (end.x - start.x) * offset
+        )
+    }
+
+    func curvePoint(at t: Double) -> CGPoint {
+        let c = curveControl, u = 1 - t
+        return CGPoint(
+            x: u * u * start.x + 2 * u * t * c.x + t * t * end.x,
+            y: u * u * start.y + 2 * u * t * c.y + t * t * end.y
+        )
     }
 
     public mutating func translate(by offset: CGSize) {
@@ -38,13 +66,13 @@ extension Annotation {
         end = Point(x: end.x + offset.width, y: end.y + offset.height)
     }
 
-    /// Retângulo entre `start` e `end`.
+    /// Rectangle between `start` and `end`.
     public var rect: CGRect { Geometry.rect(from: start.cgPoint, to: end.cgPoint) }
 
     public var fontSize: Double { lineWidth * 4 + 4 }
     public var stepRadius: Double { lineWidth * 2 + 6 }
 
-    /// Área ocupada na imagem, sem contar a espessura do traço.
+    /// Area covered in the image, not counting line thickness.
     public var bounds: CGRect {
         switch kind {
         case .text:
@@ -56,8 +84,8 @@ extension Annotation {
         }
     }
 
-    /// Anotação sob o ponto. Traços têm preferência sobre o interior das formas,
-    /// para que uma moldura não bloqueie o que está dentro dela.
+    /// Annotation under the point. Strokes take precedence over the inside of shapes,
+    /// so a frame doesn't block what is inside it.
     public static func hitTest(_ annotations: [Annotation], at point: CGPoint, tolerance: Double) -> Annotation? {
         annotations.last { $0.isStroke(at: point, tolerance: tolerance) }
             ?? annotations.last { $0.bounds.contains(point) && $0.kind != .arrow && $0.kind != .line }
@@ -66,6 +94,12 @@ extension Annotation {
     private func isStroke(at point: CGPoint, tolerance: Double) -> Bool {
         let reach = tolerance + lineWidth / 2
         switch kind {
+        case .arrow where arrowStyle == .curved:
+            return (0..<24).contains {
+                Self.distance(
+                    from: point, toSegment: curvePoint(at: Double($0) / 24), curvePoint(at: Double($0 + 1) / 24)
+                ) <= reach
+            }
         case .arrow, .line:
             return Self.distance(from: point, toSegment: start.cgPoint, end.cgPoint) <= reach
         case .rectangle, .ellipse:
@@ -86,7 +120,7 @@ extension Annotation {
         return hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
     }
 
-    /// Com Shift: linhas em múltiplos de 45°, formas com lados iguais.
+    /// With Shift: lines at multiples of 45°, shapes with equal sides.
     public static func constrain(_ point: CGPoint, from origin: CGPoint, kind: Kind) -> CGPoint {
         let dx = point.x - origin.x, dy = point.y - origin.y
         switch kind {

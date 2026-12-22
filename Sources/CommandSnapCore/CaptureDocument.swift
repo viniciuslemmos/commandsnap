@@ -1,8 +1,8 @@
 import CoreGraphics
 import Foundation
 
-/// Retângulo em pontos, com origem no canto superior esquerdo.
-/// Tipo próprio para que o JSON não dependa do formato do `CGRect`.
+/// Rectangle in points, with a top-left origin.
+/// A dedicated type, so the JSON doesn't depend on how `CGRect` is encoded.
 public struct Rect: Codable, Sendable, Equatable {
     public var x, y, width, height: Double
 
@@ -32,7 +32,7 @@ public enum CaptureKind: String, Codable, Sendable {
     case area, window, screen
 }
 
-/// Aplicativo e janela de onde veio a captura.
+/// App and window the capture came from.
 public struct CaptureSource: Codable, Sendable, Equatable {
     public var appName: String
     public var bundleIdentifier: String?
@@ -58,9 +58,9 @@ public struct CaptureSource: Codable, Sendable, Equatable {
 public struct CaptureMetadata: Codable, Sendable, Equatable {
     public var kind: CaptureKind
     public var capturedAt: Date
-    /// Região capturada, em coordenadas globais da tela.
+    /// Captured region, in global screen coordinates.
     public var region: Rect
-    /// Pixels por ponto (2 em telas Retina).
+    /// Pixels per point (2 on Retina displays).
     public var scale: Double
     public var source: CaptureSource?
 
@@ -73,22 +73,30 @@ public struct CaptureMetadata: Codable, Sendable, Equatable {
     }
 }
 
-/// Anotação guardada separadamente da imagem, para continuar editável.
+/// Annotation stored separately from the image, so it stays editable.
 public struct Annotation: Codable, Sendable, Equatable, Identifiable {
     public enum Kind: String, Codable, Sendable {
         case arrow, line, rectangle, ellipse, text, step, blur
     }
 
+    public enum ArrowStyle: String, Codable, Sendable, CaseIterable {
+        case straight, double, curved, tapered
+    }
+
     public var id: UUID
     public var kind: Kind
-    /// Em pontos da imagem original (pixels ÷ escala), com origem no canto superior esquerdo.
-    /// Texto usa `start` como canto superior esquerdo; numeração, como centro.
+    /// In points of the original image (pixels ÷ scale), with a top-left origin.
+    /// Text uses `start` as its top-left corner; numbering uses it as the center.
     public var start: Point
     public var end: Point
     public var text: String?
     public var colorHex: String
-    /// Espessura do traço. Também define o tamanho do texto e da numeração.
+    /// Line thickness. Also sets the size of text and numbering.
     public var lineWidth: Double
+    /// Only used by arrows. `nil` means straight.
+    public var arrowStyle: ArrowStyle?
+    /// How far a curved arrow bends sideways, as a fraction of its length. Negative bends the other way.
+    public var bend: Double?
 
     public init(
         id: UUID = UUID(),
@@ -97,7 +105,9 @@ public struct Annotation: Codable, Sendable, Equatable, Identifiable {
         end: Point,
         text: String? = nil,
         colorHex: String = "#FF3B30",
-        lineWidth: Double = 4
+        lineWidth: Double = 4,
+        arrowStyle: ArrowStyle? = nil,
+        bend: Double? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -106,10 +116,12 @@ public struct Annotation: Codable, Sendable, Equatable, Identifiable {
         self.text = text
         self.colorHex = colorHex
         self.lineWidth = lineWidth
+        self.arrowStyle = arrowStyle
+        self.bend = bend
     }
 }
 
-/// Uma captura completa: imagem original intocada, contexto e anotações.
+/// A complete capture: untouched original image, context and annotations.
 public struct CaptureDocument: Codable, Sendable, Equatable, Identifiable {
     public static let currentFormatVersion = 1
 
@@ -118,7 +130,7 @@ public struct CaptureDocument: Codable, Sendable, Equatable, Identifiable {
     public var imageFileName: String
     public var metadata: CaptureMetadata
     public var annotations: [Annotation]
-    /// Recorte em pontos da imagem original. `nil` mostra a imagem inteira.
+    /// Crop in points of the original image. `nil` shows the whole image.
     public var crop: Rect?
 
     public init(

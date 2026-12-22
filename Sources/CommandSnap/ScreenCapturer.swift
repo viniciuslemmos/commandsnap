@@ -5,7 +5,7 @@ import CommandSnapCore
 struct CapturedImage {
     let image: CGImage
     let scale: Double
-    /// Região em coordenadas globais do Core Graphics.
+    /// Region in global Core Graphics coordinates.
     let region: CGRect
 }
 
@@ -14,21 +14,21 @@ enum CaptureError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .displayNotFound: "A tela não foi encontrada. Ela pode ter sido desconectada."
-        case .windowNotFound: "A janela não está mais disponível."
-        case .emptyRegion: "A área selecionada está vazia."
+        case .displayNotFound: String(localized: "The display wasn’t found. It may have been disconnected.")
+        case .windowNotFound: String(localized: "The window is no longer available.")
+        case .emptyRegion: String(localized: "The selected area is empty.")
         }
     }
 }
 
 enum ScreenCapturer {
-    /// Captura uma tela inteira ou parte dela. `region` usa coordenadas globais do Core Graphics.
+    /// Captures a whole display or part of it. `region` uses global Core Graphics coordinates.
     static func captureDisplay(_ displayID: CGDirectDisplayID, region: CGRect? = nil) async throws -> CapturedImage {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         guard let display = content.displays.first(where: { $0.displayID == displayID }) else {
             throw CaptureError.displayNotFound
         }
-        // Miniaturas e seleção nunca aparecem no print; o editor é uma janela comum e aparece.
+        // Thumbnails and the selection overlay never show up in captures; the editor is a regular window and does.
         let ownPanels = content.windows.filter {
             $0.owningApplication?.processID == getpid() && $0.windowLayer != 0
         }
@@ -45,7 +45,7 @@ enum ScreenCapturer {
         return CapturedImage(image: image, scale: Double(scale), region: target)
     }
 
-    /// Captura só a janela, mesmo que outra esteja na frente, com cantos transparentes e sem sombra.
+    /// Captures only the window, even if another one covers it, with transparent corners and no shadow.
     static func captureWindow(_ windowID: CGWindowID) async throws -> CapturedImage {
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         guard let window = content.windows.first(where: { $0.windowID == windowID }) else {

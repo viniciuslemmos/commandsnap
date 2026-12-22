@@ -12,7 +12,7 @@ public enum ImageExport {
         CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
     }
 
-    /// Gera o PNG com o DPI correto, para colar no tamanho real em telas Retina.
+    /// Encodes a PNG with the right DPI, so Retina captures paste at their actual size.
     public static func png(from image: CGImage, scale: Double) throws -> Data {
         let data = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(
@@ -42,7 +42,7 @@ public enum FileNaming {
         return formatter.string(from: date)
     }
 
-    /// Nunca sobrescreve: acrescenta " (2)", " (3)"… se o arquivo já existir.
+    /// Never overwrites: appends " (2)", " (3)"… if the file already exists.
     public static func availableURL(for fileName: String, in directory: URL) -> URL {
         let original = directory.appendingPathComponent(fileName)
         let base = original.deletingPathExtension().lastPathComponent

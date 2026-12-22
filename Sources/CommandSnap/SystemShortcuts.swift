@@ -1,8 +1,8 @@
 import AppKit
 import Carbon.HIToolbox
 
-/// Detecta se a captura nativa do macOS ainda usa os mesmos atalhos do CommandSnap.
-/// O sistema tem prioridade: enquanto estiverem ativos, os nossos não respondem.
+/// Detects whether the built-in macOS screenshots still use CommandSnap's shortcuts.
+/// The system takes priority: while those are enabled, ours don't respond.
 enum SystemShortcuts {
     static var conflicts: [CaptureCommand] {
         var list: Unmanaged<CFArray>?
@@ -21,12 +21,15 @@ enum SystemShortcuts {
     static func explain() {
         let keys = conflicts.map { "⇧⌘\($0.keyEquivalent)" }.joined(separator: ", ")
         let alert = NSAlert()
-        alert.messageText = "Libere os atalhos para o CommandSnap"
-        alert.informativeText = "A captura do macOS ainda usa \(keys).\n\n"
-            + "Em Ajustes do Sistema › Teclado, clique em “Atalhos de Teclado…”, escolha “Capturas de Tela” "
-            + "e desmarque esses atalhos."
-        alert.addButton(withTitle: "Abrir Ajustes")
-        alert.addButton(withTitle: "Agora não")
+        alert.messageText = String(localized: "Free up the shortcuts for CommandSnap")
+        alert.informativeText = String(localized: """
+            macOS screenshots still use \(keys).
+
+            In System Settings › Keyboard, click “Keyboard Shortcuts…”, choose “Screenshots” \
+            and turn off those shortcuts.
+            """)
+        alert.addButton(withTitle: String(localized: "Open Settings"))
+        alert.addButton(withTitle: String(localized: "Not Now"))
         NSApp.activate()
         guard alert.runModal() == .alertFirstButtonReturn,
               let url = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension")

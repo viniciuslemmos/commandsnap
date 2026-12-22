@@ -1,8 +1,8 @@
 import Carbon.HIToolbox
 
-/// Atalhos globais pela API do Carbon, que não exige permissão de Acessibilidade.
+/// Global shortcuts through the Carbon API, which needs no Accessibility permission.
 final class HotKeyCenter {
-    /// ⇧⌘, como na captura nativa do macOS.
+    /// ⇧⌘, like the built-in macOS screenshots.
     static let modifiers = UInt32(cmdKey | shiftKey)
 
     private var actions: [UInt32: () -> Void] = [:]
@@ -10,7 +10,7 @@ final class HotKeyCenter {
     private var handler: EventHandlerRef?
     private let signature: OSType = 0x434D_5350 // "CMSP"
 
-    /// Registra ⇧⌘ + tecla. Devolve `false` se o atalho não estiver disponível.
+    /// Registers ⇧⌘ + key. Returns `false` if the shortcut is unavailable.
     func register(keyCode: UInt32, id: UInt32, action: @escaping () -> Void) -> Bool {
         guard installHandlerIfNeeded() else { return false }
         var reference: EventHotKeyRef?
@@ -29,7 +29,7 @@ final class HotKeyCenter {
         var type = EventTypeSpec(
             eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)
         )
-        // O HotKeyCenter vive durante toda a execução do app, então o ponteiro permanece válido.
+        // HotKeyCenter lives as long as the app, so the pointer stays valid.
         let status = InstallEventHandler(
             GetApplicationEventTarget(),
             { _, event, context in
@@ -42,7 +42,7 @@ final class HotKeyCenter {
                 guard status == noErr else { return status }
                 let id = hotKey.id
                 let address = UInt(bitPattern: context)
-                // O Carbon entrega os eventos na thread principal.
+                // Carbon delivers events on the main thread.
                 MainActor.assumeIsolated {
                     guard let pointer = UnsafeRawPointer(bitPattern: address) else { return }
                     Unmanaged<HotKeyCenter>.fromOpaque(pointer).takeUnretainedValue().actions[id]?()

@@ -1,19 +1,22 @@
 import AppKit
 import CommandSnapCore
 
-/// Conduz a captura do atalho até a miniatura.
+/// Drives a capture from the shortcut to the thumbnail.
 final class CaptureCoordinator {
-    private let store = CaptureStore(directory: AppFolders.history)
+    private let store: CaptureStore
     private let thumbnails = ThumbnailPresenter()
     private let editors = EditorPresenter()
     private var isCapturing = false
-    /// Capturas mais recentes, para reabrir no editor.
+    /// Most recent captures, to reopen in the editor.
     private(set) var recent: [StoredCapture] = []
 
-    init() { refreshRecent() }
+    init(store: CaptureStore = CaptureStore(directory: AppFolders.history)) {
+        self.store = store
+        refreshRecent()
+    }
 
     func start(_ command: CaptureCommand) {
-        // Ignora atalhos repetidos enquanto há uma seleção aberta.
+        // Ignore repeated shortcuts while a selection is in progress.
         guard !isCapturing else { return }
         guard ScreenPermission.isGranted else { return ScreenPermission.explain() }
         isCapturing = true
@@ -22,7 +25,7 @@ final class CaptureCoordinator {
             do {
                 try await perform(command)
             } catch {
-                Alerts.show(title: "Não foi possível capturar", message: error.localizedDescription)
+                Alerts.show(title: String(localized: "Couldn’t capture"), message: error.localizedDescription)
             }
         }
     }
@@ -35,14 +38,33 @@ final class CaptureCoordinator {
             do {
                 try await store.removeAll()
             } catch {
-                Alerts.show(title: "Não foi possível apagar o histórico", message: error.localizedDescription)
+                Alerts.show(
+                    title: String(localized: "Couldn’t delete the history"), message: error.localizedDescription
+                )
             }
         }
     }
 
     func edit(_ capture: StoredCapture) {
-        // Relê o documento: ele pode ter sido editado depois de entrar na lista.
-        editors.open(store.reload(capture), store: store)
+        // An unedited thumbnail would be out of date from here on.
+        thumbnails.close(capture.document.id)
+        // Reload the document: it may have been edited after it was listed.
+        editors.open(store.reload(capture), store: store) { [weak self] document, image, data in
+            self?.finishEditing(StoredCapture(document: document, folder: capture.folder), image: image, data: data)
+        }
+    }
+
+    private func finishEditing(_ capture: StoredCapture, image: CGImage, data: Data) {
+        Task {
+            // Without the file, the thumbnail still works; it just can't be dragged.
+            let file = try? await store.saveEdited(data, for: capture)
+            showThumbnail(for: capture, image: image, data: data, file: file)
+            refreshRecent()
+        }
+    }
+
+    private func showThumbnail(for capture: StoredCapture, image: CGImage, data: Data, file: URL?) {
+        thumbnails.show(capture, image: image, data: data, file: file) { [weak self] in self?.edit(capture) }
     }
 
     private func refreshRecent() {
@@ -91,11 +113,11 @@ final class CaptureCoordinator {
         )
         let data = try await Self.encode(captured.image, scale: captured.scale)
         let stored = try await store.save(document, imageData: data)
-        thumbnails.show(stored, image: captured.image, data: data) { [weak self] in self?.edit(stored) }
+        showThumbnail(for: stored, image: captured.image, data: data, file: stored.imageURL)
         refreshRecent()
     }
 
-    /// Fora da thread principal: telas grandes levam alguns décimos de segundo.
+    /// Off the main thread: large displays take a few tenths of a second.
     @concurrent
     private static func encode(_ image: CGImage, scale: Double) async throws -> Data {
         try ImageExport.png(from: image, scale: scale)

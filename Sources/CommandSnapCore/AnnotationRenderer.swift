@@ -2,10 +2,10 @@ import CoreGraphics
 import CoreText
 import Foundation
 
-/// Desenha a captura com suas anotações. O editor e a exportação usam o mesmo código,
-/// então o arquivo final é igual ao que aparece na tela.
+/// Draws the capture with its annotations. The editor and the export share this code,
+/// so the final file matches what is on screen.
 public enum AnnotationRenderer {
-    /// Imagem final, já recortada, na resolução original.
+    /// Final image, already cropped, at the original resolution.
     public static func render(_ document: CaptureDocument, base: CGImage) throws -> CGImage {
         let scale = document.metadata.scale
         let full = CGRect(x: 0, y: 0, width: base.width, height: base.height)
@@ -19,7 +19,7 @@ public enum AnnotationRenderer {
         guard let context = makeContext(width: Int(output.width), height: Int(output.height), like: base) else {
             throw ImageExportError.encodingFailed
         }
-        // Origem em cima e unidades em pontos, como no modelo.
+        // Top-left origin and units in points, like the model.
         context.translateBy(x: -output.minX, y: output.height + output.minY)
         context.scaleBy(x: scale, y: -scale)
         draw(document.annotations, base: base, scale: scale, in: context)
@@ -27,15 +27,15 @@ public enum AnnotationRenderer {
         return image
     }
 
-    /// Espera um contexto com origem em cima e unidades em pontos da imagem.
-    /// - Parameter hidden: anotação omitida (por exemplo, um texto em edição).
+    /// Expects a context with a top-left origin and units in image points.
+    /// - Parameter hidden: annotation to skip (for example, text being edited).
     public static func draw(
         _ annotations: [Annotation], base: CGImage, scale: Double, in context: CGContext, hidden: UUID? = nil
     ) {
         let size = CGSize(width: Double(base.width) / scale, height: Double(base.height) / scale)
         draw(base, in: CGRect(origin: .zero, size: size), context: context)
 
-        // O desfoque age sobre a imagem, por isso fica sempre abaixo das outras anotações.
+        // Blur affects the image itself, so it always goes below the other annotations.
         for annotation in annotations where annotation.kind == .blur {
             drawBlur(annotation.rect, base: base, scale: scale, in: context)
         }
@@ -49,7 +49,7 @@ public enum AnnotationRenderer {
         }
     }
 
-    // MARK: - Formas
+    // MARK: - Shapes
 
     private static func draw(_ annotation: Annotation, step: Int, in context: CGContext) {
         let color = color(fromHex: annotation.colorHex)
@@ -86,39 +86,97 @@ public enum AnnotationRenderer {
         }
     }
 
-    private static func drawArrow(_ annotation: Annotation, in context: CGContext) {
+    /// Draws an arrow on its own, for previews. Same expectations as `draw(_:base:scale:in:hidden:)`.
+    public static func drawArrow(_ annotation: Annotation, in context: CGContext) {
         let start = annotation.start.cgPoint, end = annotation.end.cgPoint
         let length = hypot(end.x - start.x, end.y - start.y)
         guard length > 0 else { return }
+        let style = annotation.arrowStyle ?? .straight
+        let width = annotation.lineWidth
+        let head = min(width * 3 + 6, style == .double ? length / 2 : length)
+        context.setLineWidth(width)
+        context.setLineCap(.round)
+        context.setLineJoin(.round)
+
+        if style == .curved { return drawCurvedArrow(annotation, head: head, in: context) }
+        if style == .tapered { return drawTaperedArrow(from: start, to: end, width: width, head: head, in: context) }
+
         let angle = atan2(end.y - start.y, end.x - start.x)
-        let head = min(annotation.lineWidth * 3 + 6, length)
-        func point(_ distance: Double, _ side: Double) -> CGPoint {
-            CGPoint(
-                x: end.x - cos(angle) * distance - sin(angle) * side,
-                y: end.y - sin(angle) * distance + cos(angle) * side
-            )
+        if length > head {
+            // The shaft ends inside the head, so it doesn't stick out past it.
+            let shaftStart = style == .double ? offset(start, by: head * 0.8, along: angle) : start
+            context.strokeLineSegments(between: [shaftStart, offset(end, by: -head * 0.8, along: angle)])
         }
-        // A haste termina dentro da ponta, para não aparecer além dela.
-        if length > head { context.strokeLineSegments(between: [start, point(head * 0.8, 0)]) }
+        fillHead(at: end, angle: angle, length: head, in: context)
+        if style == .double { fillHead(at: start, angle: angle + .pi, length: head, in: context) }
+    }
+
+    private static func drawCurvedArrow(_ annotation: Annotation, head: Double, in context: CGContext) {
+        let start = annotation.start.cgPoint, end = annotation.end.cgPoint
+        // Cut the curve where the head begins, so the rest still passes exactly through its handle.
+        var t = 1.0, cut = end
+        while t > 0, hypot(end.x - cut.x, end.y - cut.y) < head * 0.8 {
+            t = max(0, t - 0.005)
+            cut = annotation.curvePoint(at: t)
+        }
+        if t > 0 {
+            let control = annotation.curveControl
+            context.beginPath()
+            context.move(to: start)
+            context.addQuadCurve(to: cut, control: CGPoint(
+                x: start.x + (control.x - start.x) * t, y: start.y + (control.y - start.y) * t
+            ))
+            context.strokePath()
+        }
+        fillHead(at: end, angle: atan2(end.y - cut.y, end.x - cut.x), length: head, in: context)
+    }
+
+    /// Starts as a point and widens towards the head.
+    private static func drawTaperedArrow(
+        from start: CGPoint, to end: CGPoint, width: Double, head: Double, in context: CGContext
+    ) {
+        let angle = atan2(end.y - start.y, end.x - start.x)
+        let neck = offset(end, by: -head * 0.85, along: angle)
+        let back = offset(end, by: -head * 1.1, along: angle)
+        let side = angle + .pi / 2
         context.beginPath()
-        context.move(to: end)
-        context.addLine(to: point(head, head * 0.55))
-        context.addLine(to: point(head, -head * 0.55))
+        context.move(to: start)
+        context.addLine(to: offset(neck, by: width * 0.75, along: side))
+        context.addLine(to: offset(back, by: head * 0.65, along: side))
+        context.addLine(to: end)
+        context.addLine(to: offset(back, by: -head * 0.65, along: side))
+        context.addLine(to: offset(neck, by: -width * 0.75, along: side))
+        context.closePath()
+        // A thin outline rounds the corners.
+        context.setLineWidth(max(1, width * 0.3))
+        context.drawPath(using: .fillStroke)
+    }
+
+    private static func fillHead(at tip: CGPoint, angle: Double, length: Double, in context: CGContext) {
+        let back = offset(tip, by: -length, along: angle)
+        context.beginPath()
+        context.move(to: tip)
+        context.addLine(to: offset(back, by: length * 0.55, along: angle + .pi / 2))
+        context.addLine(to: offset(back, by: -length * 0.55, along: angle + .pi / 2))
         context.closePath()
         context.fillPath()
     }
 
-    // MARK: - Desfoque
+    private static func offset(_ point: CGPoint, by distance: Double, along angle: Double) -> CGPoint {
+        CGPoint(x: point.x + cos(angle) * distance, y: point.y + sin(angle) * distance)
+    }
 
-    /// Reduz a região a poucos blocos médios antes de ampliar. O detalhe original é descartado,
-    /// e não apenas borrado, então não pode ser recuperado a partir da imagem exportada.
+    // MARK: - Blur
+
+    /// Reduces the region to a few averaged blocks before enlarging it. The original detail is discarded,
+    /// not just smeared, so it can't be recovered from the exported image.
     private static func drawBlur(_ rect: CGRect, base: CGImage, scale: Double, in context: CGContext) {
         let pixels = CGRect(
             x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale
         ).integral.intersection(CGRect(x: 0, y: 0, width: base.width, height: base.height))
         guard !pixels.isEmpty, let region = base.cropping(to: pixels) else { return }
 
-        // Blocos de 12 a 40 pontos: maiores que as letras, inclusive as de títulos.
+        // Blocks of 12 to 40 points: larger than letters, including those in headings.
         let block = min(max(min(pixels.width, pixels.height) / 2, 12 * scale), 40 * scale)
         let columns = max(1, Int((pixels.width / block).rounded()))
         let rows = max(1, Int((pixels.height / block).rounded()))
@@ -129,15 +187,15 @@ public enum AnnotationRenderer {
         )
         context.saveGState()
         context.clip(to: target)
-        // Sem isto, o original apareceria sob partes transparentes.
+        // Without this, the original would show through transparent areas.
         context.clear(target)
         context.interpolationQuality = .high
         draw(image, in: target, context: context)
         context.restoreGState()
     }
 
-    /// Média exata de cada bloco. A redução do Core Graphics não considera todos os pixels
-    /// e deixaria passar parte do conteúdo.
+    /// Exact average of each block. Core Graphics downscaling doesn't account for every pixel
+    /// and would let some of the content through.
     private static func averaged(_ image: CGImage, columns: Int, rows: Int) -> CGImage? {
         let width = image.width, height = image.height
         guard let source = makeContext(width: width, height: height, like: image),
@@ -172,7 +230,7 @@ public enum AnnotationRenderer {
         return result.makeImage()
     }
 
-    // MARK: - Texto
+    // MARK: - Text
 
     public static func font(size: Double) -> CTFont {
         CTFontCreateUIFontForLanguage(.emphasizedSystem, size, nil)
@@ -213,9 +271,9 @@ public enum AnnotationRenderer {
         (CTFontGetAscent(font) + CTFontGetDescent(font) + CTFontGetLeading(font)).rounded(.up)
     }
 
-    // MARK: - Apoio
+    // MARK: - Helpers
 
-    /// Desenha uma imagem em pé num contexto com origem em cima.
+    /// Draws an upright image in a context with a top-left origin.
     private static func draw(_ image: CGImage, in rect: CGRect, context: CGContext) {
         context.saveGState()
         context.translateBy(x: rect.minX, y: rect.maxY)
@@ -231,7 +289,7 @@ public enum AnnotationRenderer {
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
             )
         }
-        // Mantém o perfil de cor da tela; se ele não servir para desenho, usa sRGB.
+        // Keeps the display's color profile; falls back to sRGB if it can't be used for drawing.
         if let space = image.colorSpace, space.model == .rgb, let context = make(space) { return context }
         return CGColorSpace(name: CGColorSpace.sRGB).flatMap(make)
     }

@@ -2,7 +2,7 @@ import AppKit
 import CommandSnapCore
 import SwiftUI
 
-/// Área de desenho com zoom e rolagem nativos.
+/// Drawing area with native zooming and scrolling.
 struct EditorCanvas: NSViewRepresentable {
     let model: EditorModel
 
@@ -12,9 +12,13 @@ struct EditorCanvas: NSViewRepresentable {
 
 final class CanvasScrollView: NSScrollView {
     let canvas: CanvasView
-    private var needsFit = true
+    private let model: EditorModel
+    /// Keeps the whole image visible as the window resizes, until the user picks a zoom level.
+    private var isFitting = true
+    private var fittedSize = CGSize.zero
 
     init(model: EditorModel) {
+        self.model = model
         canvas = CanvasView(model: model)
         super.init(frame: .zero)
         contentView = CenteringClipView()
@@ -27,33 +31,77 @@ final class CanvasScrollView: NSScrollView {
         maxMagnification = 8
         backgroundColor = .underPageBackgroundColor
         canvas.onResize = { [weak self] in self?.zoomToFit() }
+        model.performZoom = { [weak self] in self?.perform($0) }
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) não é usado") }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     override func layout() {
         super.layout()
-        guard needsFit, contentSize.width > 0, contentSize.height > 0 else { return }
-        needsFit = false
-        zoomToFit()
+        if isFitting, bounds.size != fittedSize { zoomToFit() }
     }
 
-    /// Mostra a imagem inteira, sem ampliar além do tamanho real.
-    func zoomToFit() {
+    override func reflectScrolledClipView(_ clipView: NSClipView) {
+        super.reflectScrolledClipView(clipView)
+        model.zoomDidChange(to: magnification)
+    }
+
+    func perform(_ command: ZoomCommand) {
+        switch command {
+        case .zoomIn: zoom(to: magnification * 1.25)
+        case .zoomOut: zoom(to: magnification / 1.25)
+        case .scale(let value): zoom(to: value)
+        case .fit: zoomToFit()
+        }
+    }
+
+    /// Shows the whole image without enlarging it past actual size.
+    private func zoomToFit() {
+        isFitting = true
         let margin: CGFloat = 32
         let size = canvas.frame.size
-        guard contentSize.width > margin, contentSize.height > margin, size.width > 0, size.height > 0 else {
-            needsFit = true
-            return
-        }
+        // Uses `bounds` because `contentSize` varies with the scrollers, which a fitted image doesn't need.
+        let available = bounds.size
+        guard available.width > margin, available.height > margin, size.width > 0, size.height > 0 else { return }
+        fittedSize = available
         magnification = min(
-            1, (contentSize.width - margin) / size.width, (contentSize.height - margin) / size.height
+            1, (available.width - margin) / size.width, (available.height - margin) / size.height
+        )
+    }
+
+    /// - Parameter point: point of the image that stays in place; the center by default.
+    private func zoom(to value: CGFloat, around point: CGPoint? = nil) {
+        isFitting = false
+        let visible = contentView.bounds
+        setMagnification(
+            min(max(value, minMagnification), maxMagnification),
+            centeredAt: point ?? CGPoint(x: visible.midX, y: visible.midY)
+        )
+    }
+
+    override func magnify(with event: NSEvent) {
+        isFitting = false
+        super.magnify(with: event)
+    }
+
+    override func smartMagnify(with event: NSEvent) {
+        isFitting = false
+        super.smartMagnify(with: event)
+    }
+
+    /// Command-scroll zooms at the pointer, for people using a mouse.
+    override func scrollWheel(with event: NSEvent) {
+        guard event.modifierFlags.contains(.command) else { return super.scrollWheel(with: event) }
+        let step = event.hasPreciseScrollingDeltas ? 0.01 : 0.1
+        zoom(
+            to: magnification * exp(event.scrollingDeltaY * step),
+            around: contentView.convert(event.locationInWindow, from: nil)
         )
     }
 }
 
-/// Centraliza a imagem quando ela é menor que a janela.
+/// Centers the image when it is smaller than the window.
 private final class CenteringClipView: NSClipView {
     override func constrainBoundsRect(_ proposedBounds: NSRect) -> NSRect {
         var rect = super.constrainBoundsRect(proposedBounds)
@@ -64,7 +112,7 @@ private final class CenteringClipView: NSClipView {
     }
 }
 
-/// As coordenadas desta view são as da imagem original, mesmo com recorte e zoom.
+/// This view uses the original image's coordinates, even when cropped or zoomed.
 final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
     private enum Gesture {
         case draw(Annotation)
@@ -90,11 +138,11 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         model.commitPendingText = { [weak self] in self?.finishText() }
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
-        setAccessibilityLabel("Imagem em edição")
+        setAccessibilityLabel(String(localized: "Image being edited"))
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) não é usado") }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
@@ -119,7 +167,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         needsDisplay = true
     }
 
-    // MARK: - Desenho
+    // MARK: - Drawing
 
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
@@ -189,7 +237,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         window?.invalidateCursorRects(for: self)
         let point = convert(event.locationInWindow, from: nil)
         if textView != nil {
-            // O clique fora apenas conclui o texto.
+            // Clicking outside only finishes the text.
             finishText()
             return
         }
@@ -202,7 +250,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             return
         }
         let hit = Annotation.hitTest(model.document.annotations, at: point, tolerance: tolerance)
-        // Textos e números já criados podem ser movidos com a própria ferramenta ativa.
+        // Existing text and numbers can be moved while their own tool is active.
         let grabs = model.tool == .select
             || (model.tool == .text && hit?.kind == .text) || (model.tool == .step && hit?.kind == .step)
         if grabs {
@@ -217,7 +265,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         guard let kind = model.tool.annotationKind else { return }
         let new = Annotation(
             kind: kind, start: Point(point), end: Point(point), colorHex: model.colorHex,
-            lineWidth: model.size.rawValue
+            lineWidth: model.lineWidth, arrowStyle: kind == .arrow ? model.arrowStyle : nil
         )
         switch kind {
         case .text: editText(new)
@@ -269,8 +317,8 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             let length = hypot(item.end.x - item.start.x, item.end.y - item.start.y)
             if length * zoom >= 4 { model.add(item, name: model.tool.title) }
             needsDisplay = true
-        case .move: model.endGesture(name: "Mover")
-        case .resize: model.endGesture(name: "Redimensionar")
+        case .move: model.endGesture(name: String(localized: "Move"))
+        case .resize: model.endGesture(name: String(localized: "Resize"))
         default: break
         }
     }
@@ -305,7 +353,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         return CGPoint(x: min(max(point.x, 0), full.width), y: min(max(point.y, 0), full.height))
     }
 
-    // MARK: - Texto
+    // MARK: - Text
 
     private func editText(_ annotation: Annotation) {
         editedText = annotation
@@ -323,7 +371,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         view.allowsUndo = true
         view.string = annotation.text ?? ""
         view.delegate = self
-        view.setAccessibilityLabel("Texto da anotação")
+        view.setAccessibilityLabel(String(localized: "Annotation text"))
         addSubview(view)
         textView = view
         styleTextView()
@@ -334,7 +382,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
 
     private func styleTextView() {
         guard let textView, var annotation = editedText else { return }
-        annotation.lineWidth = model.size.rawValue
+        annotation.lineWidth = model.lineWidth
         annotation.colorHex = model.colorHex
         editedText = annotation
         let color = NSColor(hex: annotation.colorHex)
@@ -360,10 +408,10 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
                 model.select(annotation)
                 model.deleteSelection()
             } else {
-                model.perform("Editar texto") { $0.annotations[index] = annotation }
+                model.perform(String(localized: "Edit Text")) { $0.annotations[index] = annotation }
             }
         } else if !text.isEmpty {
-            model.add(annotation, name: "Texto")
+            model.add(annotation, name: String(localized: "Text"))
         }
         needsDisplay = true
     }
@@ -371,7 +419,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
     func textDidEndEditing(_ notification: Notification) { finishText() }
     func undoManager(for view: NSTextView) -> UndoManager? { textUndoManager }
 
-    /// Return ou Esc concluem; Shift + Return ou Option + Return quebram a linha.
+    /// Return or Esc finishes; Shift-Return or Option-Return inserts a line break.
     func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         switch selector {
         case #selector(insertNewline(_:)):
@@ -386,7 +434,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         }
     }
 
-    // MARK: - Teclado e menus
+    // MARK: - Keyboard and menus
 
     override func keyDown(with event: NSEvent) {
         let modifiers = event.modifierFlags.intersection([.command, .control, .option])
@@ -396,7 +444,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             if model.tool == .crop { model.cancelCrop() } else { model.select(nil) }
         case 36, 76: // Return
             if model.tool == .crop { model.finishCrop() }
-        case 51, 117: // Apagar
+        case 51, 117: // Delete
             model.deleteSelection()
         default:
             if modifiers.isEmpty, let tool = EditorTool.allCases.first(where: { $0.key == key }) {
@@ -410,20 +458,27 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
 
     @objc func delete(_ sender: Any?) { model.deleteSelection() }
 
-    /// Durante a digitação, desfaz só o texto; fora dela, as alterações da captura.
+    /// While typing, undoes only the text; otherwise, changes to the capture.
     private var activeUndoManager: UndoManager { textView == nil ? model.undoManager : textUndoManager }
     @objc func undo(_ sender: Any?) { activeUndoManager.undo() }
     @objc func redo(_ sender: Any?) { activeUndoManager.redo() }
-    @objc func zoomIn(_ sender: Any?) { enclosingScrollView?.animator().magnification *= 1.25 }
-    @objc func zoomOut(_ sender: Any?) { enclosingScrollView?.animator().magnification /= 1.25 }
-    @objc func zoomToFit(_ sender: Any?) { (enclosingScrollView as? CanvasScrollView)?.zoomToFit() }
+    @objc func zoomIn(_ sender: Any?) { model.performZoom?(.zoomIn) }
+    @objc func zoomOut(_ sender: Any?) { model.performZoom?(.zoomOut) }
+    @objc func zoomToFit(_ sender: Any?) { model.performZoom?(.fit) }
+    @objc func zoomToActualSize(_ sender: Any?) { model.performZoom?(.scale(1)) }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
-        case #selector(delete(_:)): model.selectionID != nil
-        case #selector(undo(_:)): activeUndoManager.canUndo
-        case #selector(redo(_:)): activeUndoManager.canRedo
-        default: true
+        case #selector(delete(_:)):
+            return model.selectionID != nil
+        case #selector(undo(_:)):
+            item.title = activeUndoManager.undoMenuItemTitle
+            return activeUndoManager.canUndo
+        case #selector(redo(_:)):
+            item.title = activeUndoManager.redoMenuItemTitle
+            return activeUndoManager.canRedo
+        default:
+            return true
         }
     }
 }

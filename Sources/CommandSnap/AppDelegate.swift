@@ -35,17 +35,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.keyEquivalentModifierMask = [.command, .shift]
         }
         shortcutsItem = addItem(
-            "Liberar atalhos do macOS…", symbol: "keyboard", action: #selector(explainShortcuts), to: menu
+            String(localized: "Free Up macOS Shortcuts…"), symbol: "keyboard", action: #selector(explainShortcuts), to: menu
         )
         menu.addItem(.separator())
-        recentItem = addItem("Editar captura recente", symbol: "pencil.tip.crop.circle", action: nil, to: menu)
-        addItem("Abrir pasta de prints", symbol: "folder", action: #selector(openSavedFolder), to: menu)
-        addItem("Mostrar histórico no Finder", symbol: "clock", action: #selector(openHistory), to: menu)
-        addItem("Apagar histórico…", symbol: "trash", action: #selector(clearHistory), to: menu)
+        recentItem = addItem(
+            String(localized: "Edit Recent Capture"), symbol: "pencil.tip.crop.circle", action: nil, to: menu
+        )
+        addItem(String(localized: "Open Screenshots Folder"), symbol: "folder", action: #selector(openSavedFolder), to: menu)
+        addItem(String(localized: "Show History in Finder"), symbol: "clock", action: #selector(openHistory), to: menu)
+        addItem(String(localized: "Delete History…"), symbol: "trash", action: #selector(clearHistory), to: menu)
         menu.addItem(.separator())
-        addItem("Sobre o CommandSnap", symbol: "info.circle", action: #selector(showAbout), to: menu)
+        addItem(String(localized: "About CommandSnap"), symbol: "info.circle", action: #selector(showAbout), to: menu)
         let quit = menu.addItem(
-            withTitle: "Encerrar CommandSnap", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"
+            withTitle: String(localized: "Quit CommandSnap"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"
         )
         quit.target = NSApp
         return menu
@@ -59,7 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return item
     }
 
-    /// O item só aparece enquanto o macOS ainda usa os mesmos atalhos.
+    /// The item is only visible while macOS still uses the same shortcuts.
     func menuNeedsUpdate(_ menu: NSMenu) {
         guard menu == statusItem?.menu else { return }
         shortcutsItem?.isHidden = SystemShortcuts.conflicts.isEmpty
@@ -98,10 +100,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         guard !failed.isEmpty else { return }
+        let keys = failed.map { "⇧⌘\($0.keyEquivalent)" }.joined(separator: ", ")
         Alerts.show(
-            title: "Alguns atalhos não estão disponíveis",
-            message: "Outro app já usa: " + failed.map { "⇧⌘\($0.keyEquivalent)" }.joined(separator: ", ")
-                + ". As capturas continuam disponíveis na barra de menus."
+            title: String(localized: "Some shortcuts are unavailable"),
+            message: String(localized: "Another app already uses \(keys). You can still capture from the menu bar.")
         )
     }
 
@@ -118,16 +120,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             NSWorkspace.shared.open(folder)
         } catch {
-            Alerts.show(title: "Não foi possível abrir a pasta", message: error.localizedDescription)
+            Alerts.show(title: String(localized: "Couldn’t open the folder"), message: error.localizedDescription)
         }
     }
 
     @objc private func clearHistory() {
         let confirmed = Alerts.confirm(
-            title: "Apagar o histórico de capturas?",
-            message: "As capturas do histórico serão apagadas definitivamente. "
-                + "Os prints que você salvou na pasta Imagens não serão afetados.",
-            action: "Apagar"
+            title: String(localized: "Delete the capture history?"),
+            message: String(localized: """
+                Captures in the history will be permanently deleted. \
+                Screenshots you saved to the Pictures folder are not affected.
+                """),
+            action: String(localized: "Delete")
         )
         if confirmed { coordinator.clearHistory() }
     }

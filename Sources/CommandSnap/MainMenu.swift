@@ -1,39 +1,40 @@
 import AppKit
 
-/// Barra de menus exibida enquanto o editor está aberto.
+/// Menu bar shown while the editor is open.
 enum MainMenu {
     static func make() -> NSMenu {
         let main = NSMenu()
         add(to: main, title: "CommandSnap", items: [
-            item("Sobre o CommandSnap", #selector(AppDelegate.showAbout)),
+            item(String(localized: "About CommandSnap"), #selector(AppDelegate.showAbout)),
             .separator(),
-            item("Ocultar CommandSnap", #selector(NSApplication.hide(_:)), "h"),
+            item(String(localized: "Hide CommandSnap"), #selector(NSApplication.hide(_:)), "h"),
             .separator(),
-            item("Encerrar CommandSnap", #selector(NSApplication.terminate(_:)), "q"),
+            item(String(localized: "Quit CommandSnap"), #selector(NSApplication.terminate(_:)), "q"),
         ])
-        add(to: main, title: "Arquivo", items: [
-            item("Salvar em Imagens", #selector(EditorWindowController.saveDocument(_:)), "s"),
+        add(to: main, title: String(localized: "File"), items: [
+            item(String(localized: "Save to Pictures"), #selector(EditorWindowController.saveDocument(_:)), "s"),
             .separator(),
-            item("Fechar", #selector(NSWindow.performClose(_:)), "w"),
+            item(String(localized: "Close"), #selector(NSWindow.performClose(_:)), "w"),
         ])
-        add(to: main, title: "Editar", items: [
-            item("Desfazer", #selector(CanvasView.undo(_:)), "z"),
-            item("Refazer", #selector(CanvasView.redo(_:)), "z", [.command, .shift]),
+        add(to: main, title: String(localized: "menu.edit", defaultValue: "Edit"), items: [
+            item(String(localized: "Undo"), #selector(CanvasView.undo(_:)), "z"),
+            item(String(localized: "Redo"), #selector(CanvasView.redo(_:)), "z", [.command, .shift]),
             .separator(),
-            item("Recortar", #selector(NSText.cut(_:)), "x"),
-            item("Copiar", #selector(NSText.copy(_:)), "c"),
-            item("Colar", #selector(NSText.paste(_:)), "v"),
-            item("Apagar", #selector(NSText.delete(_:))),
-            item("Selecionar Tudo", #selector(NSText.selectAll(_:)), "a"),
+            item(String(localized: "Cut"), #selector(NSText.cut(_:)), "x"),
+            item(String(localized: "Copy"), #selector(NSText.copy(_:)), "c"),
+            item(String(localized: "Paste"), #selector(NSText.paste(_:)), "v"),
+            item(String(localized: "Delete"), #selector(NSText.delete(_:))),
+            item(String(localized: "Select All"), #selector(NSText.selectAll(_:)), "a"),
         ])
-        add(to: main, title: "Visualizar", items: [
-            item("Ampliar", #selector(CanvasView.zoomIn(_:)), "+"),
-            item("Reduzir", #selector(CanvasView.zoomOut(_:)), "-"),
-            item("Ajustar à Janela", #selector(CanvasView.zoomToFit(_:)), "0"),
+        add(to: main, title: String(localized: "View"), items: [
+            item(String(localized: "Zoom In"), #selector(CanvasView.zoomIn(_:)), "+"),
+            item(String(localized: "Zoom Out"), #selector(CanvasView.zoomOut(_:)), "-"),
+            item(String(localized: "Actual Size"), #selector(CanvasView.zoomToActualSize(_:)), "0"),
+            item(String(localized: "Zoom to Fit"), #selector(CanvasView.zoomToFit(_:)), "9"),
         ])
-        let window = add(to: main, title: "Janela", items: [
-            item("Minimizar", #selector(NSWindow.performMiniaturize(_:)), "m"),
-            item("Zoom", #selector(NSWindow.performZoom(_:))),
+        let window = add(to: main, title: String(localized: "Window"), items: [
+            item(String(localized: "Minimize"), #selector(NSWindow.performMiniaturize(_:)), "m"),
+            item(String(localized: "Zoom"), #selector(NSWindow.performZoom(_:))),
         ])
         NSApp.windowsMenu = window
         return main

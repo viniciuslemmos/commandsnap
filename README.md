@@ -1,3 +1,5 @@
+**English** · [Português](README.pt-BR.md) · [Español](README.es.md)
+
 <h1>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/brand/CommandSnap_Logo_Invertido.png">
@@ -5,72 +7,76 @@
   </picture>
 </h1>
 
-**Capture sem limites.** Captura de tela para Mac: nativa, leve e de código aberto.
+**Capture without limits.** Native, lightweight, open-source screenshots for Mac.
 
-> Em desenvolvimento inicial. Ainda não há instalador; é preciso compilar.
+> Early development. There is no installer yet; you need to build it.
 
-## Recursos
+## Features
 
-- Captura de tela inteira, área ou janela
-- Atalhos globais e menu na barra de menus
-- Miniatura flutuante para editar, copiar, salvar ou arrastar para outro app
-- Editor com setas, linhas, formas, texto, numeração, desfoque e recorte
-- Anotações sempre editáveis: reabra uma captura recente e continue de onde parou
-- Histórico local, com o app e a janela de origem de cada captura
+- Capture the entire screen, an area or a window
+- Global shortcuts and a menu bar menu
+- Floating thumbnail to edit, copy, save or drag into another app
+- Editor with arrows, lines, shapes, text, numbering, blur and crop
+- Annotations stay editable: reopen a recent capture and pick up where you left off
+- Local history, with the app and window each capture came from
+- English, Portuguese and Spanish, following your Mac's language
 
-| Atalho | Ação |
+| Shortcut | Action |
 |---|---|
-| ⇧⌘3 | Capturar a tela onde está o ponteiro |
-| ⇧⌘4 | Capturar uma área |
-| ⇧⌘5 | Capturar uma janela |
+| ⇧⌘3 | Capture the screen the pointer is on |
+| ⇧⌘4 | Capture an area |
+| ⇧⌘5 | Capture a window |
 
-Durante a seleção, **Espaço** alterna entre área e janela, e **Esc** cancela.
+While selecting, **Space** switches between area and window, and **Esc** cancels.
 
-São os mesmos atalhos da captura nativa, que tem prioridade. Para usá-los no CommandSnap, abra **Ajustes do Sistema › Teclado › Atalhos de Teclado… › Capturas de Tela** e desmarque os atalhos do macOS.
+These are the same shortcuts as the built-in macOS screenshots, which take priority. To use them in CommandSnap, open **System Settings › Keyboard › Keyboard Shortcuts… › Screenshots** and turn off the macOS ones.
 
 ## Editor
 
-| Tecla | Ferramenta | Tecla | Ferramenta |
+| Key | Tool | Key | Tool |
 |---|---|---|---|
-| V | Selecionar | T | Texto |
-| A | Seta | N | Numeração |
-| L | Linha | B | Desfoque |
-| R | Retângulo | C | Recortar |
-| O | Elipse | | |
+| V | Select | T | Text |
+| A | Arrow | N | Numbering |
+| L | Line | B | Blur |
+| R | Rectangle | C | Crop |
+| O | Ellipse | | |
 
-- **Shift** ao desenhar mantém quadrados, círculos e ângulos de 45°.
-- No texto, **Return** conclui e **Shift + Return** quebra a linha. Dois cliques com Selecionar editam de novo.
-- **⌘C** copia, **⌘S** salva e **⌘Z** desfaz.
+- Hold **Shift** while drawing for squares, circles and 45° angles.
+- In text, **Return** finishes and **Shift-Return** inserts a line break. Double-click with Select to edit it again.
+- Arrows come in four styles: straight, double, curved and tapered. Drag the middle handle of a curved arrow to bend it.
+- Zoom with the controls in the bottom bar, by pinching, or with **⌘ + scroll**. **⌘0** shows the actual size and **⌘9** fits the window.
+- **⌘C** copies, **⌘S** saves and **⌘Z** undoes. **Done** (**⌘Return**) closes the editor and brings back the thumbnail with your edits.
 
-## Compilar
+## Build
 
-Requer macOS 14 ou mais novo para usar e Xcode 26 ou mais novo para compilar.
+Runs on macOS 14 or later. Building requires Xcode 26 or later.
 
 ```sh
 scripts/build-app.sh
 open build/CommandSnap.app
 ```
 
-Na primeira vez, ative o CommandSnap em **Ajustes do Sistema › Privacidade e Segurança › Gravação de Tela e Áudio do Sistema** e abra o app novamente.
+The first time, turn on CommandSnap in **System Settings › Privacy & Security › Screen & System Audio Recording**, then reopen the app.
 
-Para rodar os testes: `swift test`.
+To run the tests: `swift test`.
 
-## Onde ficam os arquivos
+## Where files are stored
 
-- **Prints salvos:** `~/Imagens/CommandSnap` (`~/Pictures/CommandSnap` no Terminal)
-- **Histórico:** `~/Library/Application Support/CommandSnap/Captures`
+- **Saved screenshots:** `~/Pictures/CommandSnap`
+- **History:** `~/Library/Application Support/CommandSnap/Captures`
 
-O histórico guarda automaticamente as 100 capturas mais recentes, sem criptografia própria. As imagens originais ficam nele sem as anotações, inclusive as partes que você desfocou ou recortou; a imagem copiada ou salva pelo editor não contém essas partes. Para apagá-lo, use **Apagar histórico…** no menu. O app não envia nada pela internet.
+The history automatically keeps the 100 most recent captures, without encryption of its own. It stores the original images without annotations, including any parts you blurred or cropped out; images copied or saved from the editor don't contain those parts. To erase it, choose **Delete History…** from the menu. The app sends nothing over the internet.
 
-## Estrutura
+## Project structure
 
-- `Sources/CommandSnapCore`: modelo, histórico e exportação, sem interface
-- `Sources/CommandSnap`: app para macOS
+- `Sources/CommandSnapCore`: model, history and export, with no user interface
+- `Sources/CommandSnap`: the macOS app
+- `Resources/Localizable.xcstrings`: interface text in all three languages
 
-## Próximos passos
+## Roadmap
 
-- OCR, fixar print na tela, preferências, instalador e atualizações automáticas
+- Preferences, OCR, pinning captures to the screen, an installer and automatic updates
 
-## Licença
+## License
 
-O código usa a licença [GPLv3](LICENSE). O nome, o logotipo e o ícone do CommandSnap não fazem parte dessa licença. Os arquivos da marca estão em [docs/brand](docs/brand).
+The code is licensed under the [GPLv3](LICENSE). The CommandSnap name, logo and icon are not covered by that license. Brand files are in [docs/brand](docs/brand).

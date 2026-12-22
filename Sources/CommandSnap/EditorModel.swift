@@ -9,15 +9,15 @@ enum EditorTool: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .select: "Selecionar"
-        case .arrow: "Seta"
-        case .line: "Linha"
-        case .rectangle: "Retângulo"
-        case .ellipse: "Elipse"
-        case .text: "Texto"
-        case .step: "Numeração"
-        case .blur: "Desfoque"
-        case .crop: "Recortar"
+        case .select: String(localized: "Select")
+        case .arrow: String(localized: "Arrow")
+        case .line: String(localized: "Line")
+        case .rectangle: String(localized: "Rectangle")
+        case .ellipse: String(localized: "Ellipse")
+        case .text: String(localized: "Text")
+        case .step: String(localized: "Numbering")
+        case .blur: String(localized: "Blur")
+        case .crop: String(localized: "Crop")
         }
     }
 
@@ -35,7 +35,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Tecla única que escolhe a ferramenta.
+    /// Single key that picks the tool.
     var key: String {
         switch self {
         case .select: "v"
@@ -53,21 +53,42 @@ enum EditorTool: String, CaseIterable, Identifiable {
     var annotationKind: Annotation.Kind? { Annotation.Kind(rawValue: rawValue) }
 }
 
-enum AnnotationSize: Double, CaseIterable, Identifiable {
-    case small = 3, medium = 5, large = 8
-
-    var id: Self { self }
-
+extension Annotation.ArrowStyle {
     var title: String {
         switch self {
-        case .small: "Pequeno"
-        case .medium: "Médio"
-        case .large: "Grande"
+        case .straight: String(localized: "Straight Arrow")
+        case .double: String(localized: "Double Arrow")
+        case .curved: String(localized: "Curved Arrow")
+        case .tapered: String(localized: "Tapered Arrow")
         }
+    }
+
+    /// Drawn with the same code as the real arrows.
+    var icon: NSImage {
+        let image = NSImage(size: NSSize(width: 24, height: 14), flipped: true) { _ in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            // Drawn at twice the size, so the heads keep their proportions.
+            context.scaleBy(x: 0.5, y: 0.5)
+            let y = self == .curved ? 22.0 : 14.0
+            let arrow = Annotation(
+                kind: .arrow, start: Point(x: 3, y: y), end: Point(x: 45, y: y), lineWidth: self == .tapered ? 4 : 2.5,
+                arrowStyle: self, bend: -0.35
+            )
+            AnnotationRenderer.drawArrow(arrow, in: context)
+            return true
+        }
+        image.isTemplate = true
+        return image
     }
 }
 
-/// Estado de uma captura aberta no editor. Cada alteração é gravada no histórico.
+enum ZoomCommand {
+    case zoomIn, zoomOut, fit
+    /// 1 shows the capture at the size it had on screen.
+    case scale(Double)
+}
+
+/// State of a capture open in the editor. Every change is written to the history.
 @Observable
 final class EditorModel {
     let base: CGImage
@@ -76,21 +97,27 @@ final class EditorModel {
     private(set) var document: CaptureDocument
     private(set) var selectionID: UUID?
     private(set) var colorHex = "#FF3B30"
-    private(set) var size = AnnotationSize.medium
-    /// Recorte em ajuste; só vale depois de aplicado.
+    private(set) var lineWidth = 5.0
+    private(set) var arrowStyle = Annotation.ArrowStyle.straight
+    /// Crop being adjusted; only takes effect once applied.
     var cropDraft: CGRect? { didSet { onChange?() } }
     var status: String?
+    private(set) var zoom = 1.0
 
     @ObservationIgnored var onChange: (() -> Void)?
-    /// Conclui um texto em edição antes de trocar de ferramenta ou exportar.
+    /// Finishes any text being edited before switching tools or exporting.
     @ObservationIgnored var commitPendingText: (() -> Void)?
+    @ObservationIgnored var performZoom: ((ZoomCommand) -> Void)?
+    /// Receives the final document and image when the user finishes editing.
+    @ObservationIgnored var onDone: ((CaptureDocument, CGImage, Data) -> Void)?
+    @ObservationIgnored private var isFinishing = false
     @ObservationIgnored private let folder: URL
     @ObservationIgnored private let store: CaptureStore
     @ObservationIgnored private var gestureStart: CaptureDocument?
     @ObservationIgnored private var lastCoalescingKey: String?
     @ObservationIgnored private var didReportSaveError = false
     @ObservationIgnored private var statusTask: Task<Void, Never>?
-    /// Arquivo criado por este editor; salvar de novo atualiza o mesmo arquivo.
+    /// File created by this editor; saving again updates the same file.
     @ObservationIgnored private var savedURL: URL?
 
     init(capture: StoredCapture, base: CGImage, store: CaptureStore) {
@@ -104,11 +131,16 @@ final class EditorModel {
     var fullRect: CGRect {
         CGRect(x: 0, y: 0, width: Double(base.width) / scale, height: Double(base.height) / scale)
     }
-    /// Parte da imagem visível no editor. Ao recortar, mostra a imagem inteira.
+    /// Part of the image visible in the editor. Shows the whole image while cropping.
     var visibleRect: CGRect { tool == .crop ? fullRect : document.crop?.cgRect ?? fullRect }
     var selection: Annotation? { document.annotations.first { $0.id == selectionID } }
 
-    // MARK: - Ferramentas e estilo
+    /// Called by the canvas during layout, so the change is published afterwards.
+    func zoomDidChange(to value: Double) {
+        Task { if abs(zoom - value) > 0.0005 { zoom = value } }
+    }
+
+    // MARK: - Tools and style
 
     func choose(_ newTool: EditorTool) {
         commitPendingText?()
@@ -125,9 +157,8 @@ final class EditorModel {
         lastCoalescingKey = nil
         if let annotation {
             colorHex = annotation.colorHex
-            size = AnnotationSize.allCases.min {
-                abs($0.rawValue - annotation.lineWidth) < abs($1.rawValue - annotation.lineWidth)
-            } ?? .medium
+            lineWidth = annotation.lineWidth
+            if annotation.kind == .arrow { arrowStyle = annotation.arrowStyle ?? .straight }
         }
         onChange?()
     }
@@ -135,23 +166,35 @@ final class EditorModel {
     func setColor(_ hex: String) {
         guard hex != colorHex else { return }
         colorHex = hex
-        // O seletor de cores envia vários valores seguidos: tudo vira um único "Desfazer".
-        updateSelection("Cor", coalescing: "color") { $0.colorHex = hex }
+        // The color picker sends many values in a row: they all become a single undo step.
+        updateSelection(String(localized: "Color"), coalescing: "color") { $0.colorHex = hex }
         onChange?()
     }
 
-    func setSize(_ newSize: AnnotationSize) {
-        size = newSize
-        updateSelection("Tamanho") { $0.lineWidth = newSize.rawValue }
+    func setLineWidth(_ width: Double) {
+        guard width != lineWidth else { return }
+        lineWidth = width
+        updateSelection(String(localized: "Thickness"), coalescing: "lineWidth") { $0.lineWidth = width }
         onChange?()
     }
+
+    func setArrowStyle(_ style: Annotation.ArrowStyle) {
+        arrowStyle = style
+        if selection?.kind == .arrow {
+            updateSelection(String(localized: "Arrow Style")) { $0.arrowStyle = style }
+        }
+        onChange?()
+    }
+
+    /// Kind of annotation the style controls apply to.
+    var styledKind: Annotation.Kind? { selection?.kind ?? tool.annotationKind }
 
     private func updateSelection(_ name: String, coalescing key: String? = nil, _ change: (inout Annotation) -> Void) {
         guard let index = document.annotations.firstIndex(where: { $0.id == selectionID }) else { return }
         perform(name, coalescing: key) { change(&$0.annotations[index]) }
     }
 
-    // MARK: - Alterações
+    // MARK: - Changes
 
     func perform(_ name: String, coalescing key: String? = nil, _ change: (inout CaptureDocument) -> Void) {
         var updated = document
@@ -171,11 +214,11 @@ final class EditorModel {
 
     func deleteSelection() {
         guard let id = selectionID else { return }
-        perform("Apagar") { $0.annotations.removeAll { $0.id == id } }
+        perform(String(localized: "Delete")) { $0.annotations.removeAll { $0.id == id } }
         select(nil)
     }
 
-    /// Durante o arraste a mudança aparece na hora; ao final vira um único "Desfazer".
+    /// Changes show up live while dragging and become a single undo step at the end.
     func beginGesture() { gestureStart = document }
 
     func preview(_ annotation: Annotation) {
@@ -194,6 +237,10 @@ final class EditorModel {
     }
 
     private func registerUndo(to previous: CaptureDocument, name: String) {
+        // One group per change, whatever triggered it.
+        undoManager.groupsByEvent = false
+        undoManager.beginUndoGrouping()
+        defer { undoManager.endUndoGrouping() }
         undoManager.registerUndo(withTarget: self) { model in
             MainActor.assumeIsolated {
                 model.registerUndo(to: model.document, name: name)
@@ -215,19 +262,19 @@ final class EditorModel {
             guard !didReportSaveError else { return }
             didReportSaveError = true
             Alerts.show(
-                title: "As alterações não estão sendo guardadas no histórico",
-                message: "Copie ou salve a imagem antes de fechar. \(error.localizedDescription)"
+                title: String(localized: "Changes aren’t being saved to the history"),
+                message: String(localized: "Copy or save the image before closing. \(error.localizedDescription)")
             )
         }
     }
 
-    // MARK: - Recorte
+    // MARK: - Crop
 
     func applyCropDraft() {
         guard let draft = cropDraft else { return }
         let rect = Geometry.alignToPixels(draft, scale: scale).intersection(fullRect)
         guard rect.width >= 1, rect.height >= 1 else { return }
-        perform("Recortar") { $0.crop = rect == fullRect ? nil : Rect(rect) }
+        perform(String(localized: "Crop")) { $0.crop = rect == fullRect ? nil : Rect(rect) }
     }
 
     func finishCrop() { choose(.select) }
@@ -237,49 +284,57 @@ final class EditorModel {
         choose(.select)
     }
 
-    // MARK: - Exportação
+    // MARK: - Export
 
     func copy() {
-        export { model, data in
+        export { model, _, data in
             guard Clipboard.copy(png: data) else {
-                return Alerts.show(title: "Não foi possível copiar", message: "Tente novamente.")
+                return Alerts.show(title: String(localized: "Couldn’t copy"), message: String(localized: "Try again."))
             }
-            model.show("Copiado")
+            model.show(String(localized: "Copied"))
         }
     }
 
     func save() {
-        export { model, data in
+        export { model, _, data in
             do {
                 if let url = model.savedURL {
                     try data.write(to: url, options: .atomic)
                 } else {
                     model.savedURL = try AppFolders.save(png: data, named: model.document.imageFileName)
                 }
-                model.show("Salvo em Imagens")
+                model.show(String(localized: "Saved to Pictures"))
             } catch {
-                Alerts.show(title: "Não foi possível salvar", message: error.localizedDescription)
+                Alerts.show(title: String(localized: "Couldn’t save"), message: error.localizedDescription)
             }
         }
     }
 
-    private func export(_ completion: @escaping (EditorModel, Data) -> Void) {
+    func done() {
+        guard !isFinishing else { return }
+        isFinishing = true
+        export { model, image, data in model.onDone?(model.document, image, data) }
+    }
+
+    private func export(_ completion: @escaping (EditorModel, CGImage, Data) -> Void) {
         commitPendingText?()
         if tool == .crop { finishCrop() }
         let document = document, base = base
         Task {
             do {
-                completion(self, try await Self.png(document, base: base))
+                let (image, data) = try await Self.png(document, base: base)
+                completion(self, image, data)
             } catch {
-                Alerts.show(title: "Não foi possível gerar a imagem", message: error.localizedDescription)
+                isFinishing = false
+                Alerts.show(title: String(localized: "Couldn’t create the image"), message: error.localizedDescription)
             }
         }
     }
 
     @concurrent
-    private static func png(_ document: CaptureDocument, base: CGImage) async throws -> Data {
+    private static func png(_ document: CaptureDocument, base: CGImage) async throws -> (CGImage, Data) {
         let image = try AnnotationRenderer.render(document, base: base)
-        return try ImageExport.png(from: image, scale: document.metadata.scale)
+        return (image, try ImageExport.png(from: image, scale: document.metadata.scale))
     }
 
     private func show(_ message: String) {

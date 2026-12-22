@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleDevelopmentRegion</key><string>pt-BR</string>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
 	<key>CFBundleExecutable</key><string>CommandSnap</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
 	<key>CFBundleIconName</key><string>AppIcon</string>
@@ -15,6 +15,6 @@
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>LSUIElement</key><true/>
 	<key>NSAccentColorName</key><string>AccentColor</string>
-	<key>NSHumanReadableCopyright</key><string>Software livre sob a licença GPLv3.</string>
+	<key>NSHumanReadableCopyright</key><string>Free software under the GPLv3 license.</string>
 </dict>
 </plist>

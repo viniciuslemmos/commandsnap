@@ -4,12 +4,12 @@ import CommandSnapCore
 enum SelectionMode { case area, window }
 
 enum Selection {
-    /// Região em coordenadas globais do Core Graphics.
+    /// Region in global Core Graphics coordinates.
     case area(CGRect, CGDirectDisplayID)
     case window(WindowInfo)
 }
 
-/// Cobre todas as telas enquanto o usuário escolhe uma área ou janela.
+/// Covers every screen while the user picks an area or a window.
 final class SelectionOverlay {
     private(set) var mode: SelectionMode
     private(set) var windows: [WindowInfo] = []
@@ -19,7 +19,7 @@ final class SelectionOverlay {
 
     init(mode: SelectionMode) { self.mode = mode }
 
-    /// Devolve `nil` se o usuário cancelar.
+    /// Returns `nil` if the user cancels.
     func run() async -> Selection? {
         windows = WindowFinder.visibleWindows()
         return await withCheckedContinuation { continuation in
@@ -37,7 +37,7 @@ final class SelectionOverlay {
         completion(selection)
     }
 
-    /// Barra de espaço alterna entre área e janela, como na captura do macOS.
+    /// The space bar switches between area and window, like macOS screenshots.
     func toggleMode() {
         mode = mode == .area ? .window : .area
         updateHighlight()
@@ -106,11 +106,11 @@ final class SelectionView: NSView {
             rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseMoved, .mouseEnteredAndExited, .cursorUpdate],
             owner: self
         ))
-        setAccessibilityLabel("Seleção de captura. Arraste para escolher a área; Esc cancela.")
+        setAccessibilityLabel(String(localized: "Capture selection. Drag to choose the area; Esc cancels."))
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) não é usado") }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -127,7 +127,7 @@ final class SelectionView: NSView {
     override func keyDown(with event: NSEvent) {
         switch event.keyCode {
         case 53: overlay.finish(nil) // Esc
-        case 49 where dragStart == nil: overlay.toggleMode() // Espaço
+        case 49 where dragStart == nil: overlay.toggleMode() // Space
         default: break
         }
     }
@@ -152,7 +152,7 @@ final class SelectionView: NSView {
         }
         defer { dragStart = nil }
         guard let selection, let window, selection.width >= 3, selection.height >= 3 else {
-            // Clique sem arrastar: continua esperando uma seleção.
+            // Click without dragging: keep waiting for a selection.
             self.selection = nil
             needsDisplay = true
             return

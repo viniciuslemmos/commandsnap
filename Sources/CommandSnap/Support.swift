@@ -2,13 +2,13 @@ import AppKit
 import CommandSnapCore
 
 enum AppFolders {
-    /// Prints salvos pelo usuário.
+    /// Screenshots saved by the user.
     static let saved = URL.picturesDirectory.appending(path: "CommandSnap", directoryHint: .isDirectory)
-    /// Histórico interno, com metadados e anotações.
+    /// Internal history, with metadata and annotations.
     static let history = URL.applicationSupportDirectory
         .appending(path: "CommandSnap/Captures", directoryHint: .isDirectory)
 
-    /// Salva na pasta Imagens sem sobrescrever arquivos existentes.
+    /// Saves to the Pictures folder without overwriting existing files.
     static func save(png data: Data, named fileName: String) throws -> URL {
         try FileManager.default.createDirectory(at: saved, withIntermediateDirectories: true)
         let url = FileNaming.availableURL(for: fileName, in: saved)
@@ -21,7 +21,7 @@ enum Clipboard {
     static func copy(png data: Data) -> Bool {
         let item = NSPasteboardItem()
         item.setData(data, forType: .png)
-        // Alguns apps mais antigos só aceitam TIFF.
+        // Some older apps only accept TIFF.
         if let tiff = NSBitmapImageRep(data: data)?.tiffRepresentation { item.setData(tiff, forType: .tiff) }
         NSPasteboard.general.clearContents()
         return NSPasteboard.general.writeObjects([item])
@@ -43,7 +43,7 @@ enum Alerts {
         alert.informativeText = message
         alert.alertStyle = .warning
         alert.addButton(withTitle: action).hasDestructiveAction = true
-        alert.addButton(withTitle: "Cancelar")
+        alert.addButton(withTitle: String(localized: "Cancel"))
         NSApp.activate()
         return alert.runModal() == .alertFirstButtonReturn
     }
@@ -52,16 +52,18 @@ enum Alerts {
 enum ScreenPermission {
     static var isGranted: Bool { CGPreflightScreenCaptureAccess() }
 
-    /// Mostra o pedido do sistema (o macOS só o exibe na primeira vez).
+    /// Shows the system prompt (macOS only displays it the first time).
     static func request() { _ = CGRequestScreenCaptureAccess() }
 
     static func explain() {
         let alert = NSAlert()
-        alert.messageText = "O CommandSnap precisa de permissão para capturar a tela"
-        alert.informativeText = "Ative o CommandSnap em Ajustes do Sistema › Privacidade e Segurança › "
-            + "Gravação de Tela e Áudio do Sistema. Depois, encerre e abra o app novamente."
-        alert.addButton(withTitle: "Abrir Ajustes")
-        alert.addButton(withTitle: "Agora não")
+        alert.messageText = String(localized: "CommandSnap needs permission to capture the screen")
+        alert.informativeText = String(localized: """
+            Turn on CommandSnap in System Settings › Privacy & Security › \
+            Screen & System Audio Recording. Then quit and reopen the app.
+            """)
+        alert.addButton(withTitle: String(localized: "Open Settings"))
+        alert.addButton(withTitle: String(localized: "Not Now"))
         NSApp.activate()
         guard alert.runModal() == .alertFirstButtonReturn,
               let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
@@ -75,7 +77,7 @@ extension NSScreen {
         (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
     }
 
-    /// Altura da tela principal, referência para converter coordenadas.
+    /// Height of the primary screen, the reference for converting coordinates.
     static var primaryHeight: CGFloat { screens.first?.frame.height ?? 0 }
 
     static var underPointer: NSScreen? {

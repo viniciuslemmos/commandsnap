@@ -5,7 +5,7 @@ let package = Package(
     name: "CommandSnap",
     platforms: [.macOS(.v14)],
     products: [
-        // Núcleo reutilizável: modelo, histórico e exportação, sem interface.
+        // Reusable core: model, history and export, with no user interface.
         .library(name: "CommandSnapCore", targets: ["CommandSnapCore"]),
         .executable(name: "CommandSnap", targets: ["CommandSnap"]),
     ],

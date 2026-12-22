@@ -1,0 +1,82 @@
+[English](README.md) · [Português](README.pt-BR.md) · **Español**
+
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/CommandSnap_Logo_Invertido.png">
+    <img src="docs/brand/CommandSnap_Logo_Principal.png" alt="CommandSnap" width="420">
+  </picture>
+</h1>
+
+**Captura sin límites.** Capturas de pantalla para Mac: nativas, ligeras y de código abierto.
+
+> En desarrollo inicial. Todavía no hay instalador; es necesario compilar la app.
+
+## Funciones
+
+- Captura de toda la pantalla, un área o una ventana
+- Atajos globales y menú en la barra de menús
+- Miniatura flotante para editar, copiar, guardar o arrastrar a otra app
+- Editor con flechas, líneas, formas, texto, numeración, desenfoque y recorte
+- Anotaciones siempre editables: vuelve a abrir una captura reciente y continúa donde la dejaste
+- Historial local, con la app y la ventana de origen de cada captura
+- Inglés, portugués y español, según el idioma de tu Mac
+
+| Atajo | Acción |
+|---|---|
+| ⇧⌘3 | Capturar la pantalla donde está el puntero |
+| ⇧⌘4 | Capturar un área |
+| ⇧⌘5 | Capturar una ventana |
+
+Durante la selección, **Espacio** alterna entre área y ventana, y **Esc** cancela.
+
+Son los mismos atajos de las capturas nativas de macOS, que tienen prioridad. Para usarlos en CommandSnap, abre **Ajustes del Sistema › Teclado › Atajos de teclado… › Capturas de pantalla** y desactiva los de macOS.
+
+## Editor
+
+| Tecla | Herramienta | Tecla | Herramienta |
+|---|---|---|---|
+| V | Seleccionar | T | Texto |
+| A | Flecha | N | Numeración |
+| L | Línea | B | Desenfoque |
+| R | Rectángulo | C | Recortar |
+| O | Elipse | | |
+
+- Mantén pulsada **Mayúsculas** al dibujar para obtener cuadrados, círculos y ángulos de 45°.
+- En el texto, **Intro** termina y **Mayúsculas + Intro** inserta un salto de línea. Haz doble clic con Seleccionar para volver a editarlo.
+- Las flechas tienen cuatro estilos: recta, doble, curva y afinada. Arrastra el control central de la flecha curva para doblarla.
+- Usa el zoom con los controles de la barra inferior, con el gesto de pellizcar o con **⌘ + desplazamiento**. **⌘0** muestra el tamaño real y **⌘9** ajusta a la ventana.
+- **⌘C** copia, **⌘S** guarda y **⌘Z** deshace. **Listo** (**⌘Intro**) cierra el editor y devuelve la miniatura con tus cambios.
+
+## Compilar
+
+Funciona en macOS 14 o posterior. Para compilar se necesita Xcode 26 o posterior.
+
+```sh
+scripts/build-app.sh
+open build/CommandSnap.app
+```
+
+La primera vez, activa CommandSnap en **Ajustes del Sistema › Privacidad y seguridad › Grabación de pantalla y del audio del sistema** y vuelve a abrir la app.
+
+Para ejecutar las pruebas: `swift test`.
+
+## Dónde se guardan los archivos
+
+- **Capturas guardadas:** `~/Imágenes/CommandSnap` (`~/Pictures/CommandSnap` en Terminal)
+- **Historial:** `~/Library/Application Support/CommandSnap/Captures`
+
+El historial conserva automáticamente las 100 capturas más recientes, sin cifrado propio. Guarda las imágenes originales sin las anotaciones, incluidas las partes que desenfocaste o recortaste; las imágenes copiadas o guardadas desde el editor no contienen esas partes. Para borrarlo, usa **Eliminar historial…** en el menú. La app no envía nada por internet.
+
+## Estructura del proyecto
+
+- `Sources/CommandSnapCore`: modelo, historial y exportación, sin interfaz
+- `Sources/CommandSnap`: la app para macOS
+- `Resources/Localizable.xcstrings`: textos de la interfaz en los tres idiomas
+
+## Próximos pasos
+
+- Preferencias, OCR, fijar capturas en la pantalla, instalador y actualizaciones automáticas
+
+## Licencia
+
+El código se distribuye bajo la licencia [GPLv3](LICENSE). El nombre, el logotipo y el icono de CommandSnap no están cubiertos por esa licencia. Los archivos de la marca están en [docs/brand](docs/brand).

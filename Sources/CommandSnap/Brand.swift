@@ -1,10 +1,10 @@
 import AppKit
 
-/// Elementos da marca usados na interface. A cor de destaque vem do `AccentColor` em Assets.xcassets.
+/// Brand elements used in the interface. The accent color comes from `AccentColor` in Assets.xcassets.
 enum Brand {
-    /// Glifo monocromático; o sistema ajusta a cor ao fundo da barra de menus.
+    /// Monochrome glyph; the system adapts its color to the menu bar.
     static var menuBarIcon: NSImage? {
-        // Fora do pacote .app (por exemplo, em `swift run`) o arquivo não existe.
+        // The file doesn't exist outside the .app bundle (for example, with `swift run`).
         let image = Bundle.main.url(forResource: "MenuBarIcon", withExtension: "svg").flatMap(NSImage.init(contentsOf:))
             ?? NSImage(systemSymbolName: "camera.viewfinder", accessibilityDescription: nil)
         image?.size = NSSize(width: 16, height: 16)
@@ -16,7 +16,8 @@ enum Brand {
     static var credits: NSAttributedString {
         let style = NSMutableParagraphStyle()
         style.alignment = .center
-        return NSAttributedString(string: "Capture sem limites.\nEdição Community, de código aberto.", attributes: [
+        let text = String(localized: "Capture without limits.\nCommunity edition, open source.")
+        return NSAttributedString(string: text, attributes: [
             .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
             .foregroundColor: NSColor.secondaryLabelColor,
             .paragraphStyle: style,

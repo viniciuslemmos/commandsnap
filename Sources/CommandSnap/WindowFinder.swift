@@ -6,12 +6,12 @@ struct WindowInfo: Equatable {
     let processID: pid_t
     let appName: String
     let title: String?
-    /// Coordenadas globais do Core Graphics (origem em cima).
+    /// Global Core Graphics coordinates (top-left origin).
     let frame: CGRect
 }
 
 enum WindowFinder {
-    /// Janelas comuns visíveis, da frente para trás. Miniaturas e seleção ficam em outra camada.
+    /// Visible regular windows, front to back. Thumbnails and the selection overlay are on another layer.
     static func visibleWindows() -> [WindowInfo] {
         let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
         guard let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] else { return [] }

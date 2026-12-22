@@ -5,5 +5,5 @@ build/
 xcuserdata/
 *.xcodeproj/
 
-# Kit da marca: a versão descompactada fica em docs/brand
+# Brand kit archive: the unpacked version is in docs/brand
 docs/*.zip

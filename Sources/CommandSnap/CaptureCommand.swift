@@ -1,14 +1,14 @@
 import Carbon.HIToolbox
 
-/// As três formas de captura, com seus atalhos ⇧⌘3, ⇧⌘4 e ⇧⌘5.
+/// The three capture modes, with their ⇧⌘3, ⇧⌘4 and ⇧⌘5 shortcuts.
 enum CaptureCommand: String, CaseIterable {
     case screen, area, window
 
     var title: String {
         switch self {
-        case .screen: "Capturar tela inteira"
-        case .area: "Capturar área"
-        case .window: "Capturar janela"
+        case .screen: String(localized: "Capture Entire Screen")
+        case .area: String(localized: "Capture Area")
+        case .window: String(localized: "Capture Window")
         }
     }
 

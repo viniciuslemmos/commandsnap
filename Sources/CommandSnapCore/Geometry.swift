@@ -1,8 +1,8 @@
 import CoreGraphics
 
 public enum Geometry {
-    /// Converte entre as coordenadas do AppKit (origem embaixo) e as do Core Graphics
-    /// (origem em cima). A operação é simétrica: serve para os dois sentidos.
+    /// Converts between AppKit coordinates (bottom-left origin) and Core Graphics ones
+    /// (top-left origin). The operation is symmetric: it works both ways.
     public static func flip(_ rect: CGRect, primaryScreenHeight: CGFloat) -> CGRect {
         CGRect(
             x: rect.minX,
@@ -12,12 +12,12 @@ public enum Geometry {
         )
     }
 
-    /// Retângulo entre dois pontos, em qualquer direção de arraste.
+    /// Rectangle between two points, for any drag direction.
     public static func rect(from a: CGPoint, to b: CGPoint) -> CGRect {
         CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
     }
 
-    /// Ajusta aos pixels físicos, evitando bordas borradas em telas Retina.
+    /// Snaps to physical pixels, avoiding blurry edges on Retina displays.
     public static func alignToPixels(_ rect: CGRect, scale: CGFloat) -> CGRect {
         let minX = (rect.minX * scale).rounded() / scale
         let minY = (rect.minY * scale).rounded() / scale

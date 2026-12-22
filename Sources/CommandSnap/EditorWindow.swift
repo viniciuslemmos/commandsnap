@@ -2,11 +2,15 @@ import AppKit
 import CommandSnapCore
 import SwiftUI
 
-/// Abre e acompanha as janelas do editor, uma por captura.
+/// Opens and tracks editor windows, one per capture.
 final class EditorPresenter {
     private var controllers: [UUID: EditorWindowController] = [:]
 
-    func open(_ capture: StoredCapture, store: CaptureStore) {
+    /// - Parameter onDone: receives the result when the user clicks Done.
+    func open(
+        _ capture: StoredCapture, store: CaptureStore,
+        onDone: @escaping (CaptureDocument, CGImage, Data) -> Void
+    ) {
         let id = capture.document.id
         if let existing = controllers[id] {
             NSApp.activate()
@@ -15,14 +19,17 @@ final class EditorPresenter {
         }
         guard let base = ImageExport.load(capture.imageURL) else {
             Alerts.show(
-                title: "Não foi possível abrir a captura",
-                message: "A imagem original não está mais no histórico."
+                title: String(localized: "Couldn’t open the capture"),
+                message: String(localized: "The original image is no longer in the history.")
             )
             return
         }
-        let controller = EditorWindowController(
-            model: EditorModel(capture: capture, base: base, store: store)
-        ) { [weak self] in
+        let model = EditorModel(capture: capture, base: base, store: store)
+        model.onDone = { [weak self] document, image, data in
+            self?.controllers[id]?.close()
+            onDone(document, image, data)
+        }
+        let controller = EditorWindowController(model: model) { [weak self] in
             self?.controllers[id] = nil
             self?.updateActivationPolicy()
         }
@@ -34,7 +41,7 @@ final class EditorPresenter {
 
     func closeAll() { controllers.values.forEach { $0.close() } }
 
-    /// Com o editor aberto, o app aparece no Dock e no alternador de apps.
+    /// While the editor is open, the app shows up in the Dock and the app switcher.
     private func updateActivationPolicy() {
         NSApp.setActivationPolicy(controllers.isEmpty ? .accessory : .regular)
     }
@@ -53,7 +60,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         let window = NSWindow(contentViewController: hosting)
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.toolbarStyle = .unified
-        window.title = model.document.metadata.source?.appName ?? "Captura"
+        window.title = model.document.metadata.source?.appName ?? String(localized: "Capture")
         window.isReleasedWhenClosed = false
         super.init(window: window)
         window.delegate = self
@@ -61,7 +68,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         let area = (NSScreen.underPointer ?? NSScreen.main)?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1200, height: 800)
         let image = model.visibleRect.size
         let size = CGSize(
-            width: min(max(image.width + 80, 860), area.width * 0.9),
+            width: min(max(image.width + 80, 1000), area.width * 0.9),
             height: min(max(image.height + 140, 520), area.height * 0.9)
         )
         window.setFrame(
@@ -71,7 +78,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) não é usado") }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     @objc func copy(_ sender: Any?) { model.copy() }
     @objc func saveDocument(_ sender: Any?) { model.save() }
@@ -87,54 +94,127 @@ struct EditorView: View {
     let model: EditorModel
 
     var body: some View {
-        EditorCanvas(model: model)
-            .frame(minWidth: 760, minHeight: 420)
-            .overlay(alignment: .bottom) { bottomBar.padding(16) }
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Picker("Ferramenta", selection: Binding(get: { model.tool }, set: { model.choose($0) })) {
-                        ForEach(EditorTool.allCases) { tool in
-                            Label(tool.title, systemImage: tool.symbol)
-                                .help("\(tool.title) (\(tool.key.uppercased()))")
-                                .tag(tool)
-                        }
+        VStack(spacing: 0) {
+            EditorCanvas(model: model)
+            Divider()
+            bottomBar
+        }
+        // Narrower than this, toolbar items move to the overflow menu in some languages.
+        .frame(minWidth: 960, minHeight: 420)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Picker("Tool", selection: Binding(get: { model.tool }, set: { model.choose($0) })) {
+                    ForEach(EditorTool.allCases) { tool in
+                        Label(tool.title, systemImage: tool.symbol)
+                            .help("\(tool.title) (\(tool.key.uppercased()))")
+                            .tag(tool)
                     }
-                    .pickerStyle(.segmented)
-                    .labelStyle(.iconOnly)
                 }
-                ToolbarItemGroup(placement: .primaryAction) {
-                    ColorPicker("Cor", selection: color, supportsOpacity: false)
-                        .labelsHidden()
-                        .help("Cor")
-                    Picker("Tamanho", selection: Binding(get: { model.size }, set: { model.setSize($0) })) {
-                        ForEach(AnnotationSize.allCases) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.menu)
-                    .help("Tamanho do traço, do texto e da numeração")
-                    Button("Copiar", systemImage: "doc.on.doc", action: model.copy)
-                        .help("Copiar imagem (⌘C)")
-                    Button("Salvar", systemImage: "square.and.arrow.down", action: model.save)
-                        .help("Salvar em Imagens (⌘S)")
-                }
+                .pickerStyle(.segmented)
+                .labelStyle(.iconOnly)
             }
+            ToolbarItemGroup(placement: .primaryAction) {
+                ColorPicker("Color", selection: color, supportsOpacity: false)
+                    .labelsHidden()
+                    .help("Color")
+            }
+            // Liquid Glass draws each group on its own surface.
+            if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button("Copy", systemImage: "doc.on.doc", action: model.copy)
+                    .help("Copy image (⌘C)")
+                Button("Save", systemImage: "square.and.arrow.down", action: model.save)
+                    .help("Save to Pictures (⌘S)")
+            }
+            if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
+            ToolbarItem(placement: .primaryAction) {
+                Button("Done", action: model.done)
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .help("Finish and return to the thumbnail (⌘Return)")
+            }
+        }
     }
 
-    @ViewBuilder private var bottomBar: some View {
+    private var bottomBar: some View {
+        ZStack {
+            message
+            HStack {
+                if model.tool != .crop { styleControls }
+                Spacer()
+                zoomControls
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 44)
+        .background(.bar)
+    }
+
+    @ViewBuilder private var message: some View {
         if model.tool == .crop {
             HStack {
-                Text("Arraste para escolher a área")
-                Button("Imagem inteira") { model.cropDraft = model.fullRect }
+                Text("Drag to choose the area")
+                Button("Entire Image") { model.cropDraft = model.fullRect }
                     .disabled(model.cropDraft == model.fullRect)
-                Button("Cancelar", action: model.cancelCrop)
-                Button("Recortar", action: model.finishCrop).buttonStyle(.borderedProminent)
+                Button("Cancel", action: model.cancelCrop)
+                Button("Crop", action: model.finishCrop).buttonStyle(.borderedProminent)
             }
-            .padding(10)
-            .modifier(SystemPanelBackground())
         } else if let status = model.status {
             Label(status, systemImage: "checkmark.circle.fill")
-                .padding(10)
-                .modifier(SystemPanelBackground())
         }
+    }
+
+    private var styleControls: some View {
+        HStack(spacing: 8) {
+            Image(systemName: model.styledKind == .text ? "textformat.size" : "lineweight")
+                .foregroundStyle(.secondary)
+            Slider(value: Binding(get: { model.lineWidth }, set: { model.setLineWidth($0.rounded()) }), in: 1...30) {
+                Text("Thickness")
+            }
+            .labelsHidden()
+            .frame(width: 130)
+            Text(verbatim: "\(Int(model.lineWidth)) pt")
+                .monospacedDigit()
+                .frame(width: 38, alignment: .leading)
+            if model.styledKind == .arrow {
+                Picker("Arrow Style", selection: Binding(get: { model.arrowStyle }, set: { model.setArrowStyle($0) })) {
+                    ForEach(Annotation.ArrowStyle.allCases, id: \.self) { style in
+                        Image(nsImage: style.icon)
+                            .accessibilityLabel(style.title)
+                            .help(style.title)
+                            .tag(style)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+            }
+        }
+        // Blur has no lines, so there is nothing to adjust.
+        .disabled(model.styledKind == .blur)
+        .help("Thickness of lines; also sets the size of text and numbering")
+    }
+
+    private var zoomControls: some View {
+        HStack(spacing: 4) {
+            Button("Zoom Out", systemImage: "minus.magnifyingglass") { model.performZoom?(.zoomOut) }
+                .help("Zoom Out")
+            Menu {
+                Button("Zoom to Fit") { model.performZoom?(.fit) }
+                Button("Actual Size") { model.performZoom?(.scale(1)) }
+                Divider()
+                ForEach([0.25, 0.5, 2, 4], id: \.self) { value in
+                    Button { model.performZoom?(.scale(value)) } label: { Text(value, format: .percent) }
+                }
+            } label: {
+                Text(model.zoom, format: .percent.precision(.fractionLength(0))).monospacedDigit()
+            }
+            .frame(width: 76)
+            .accessibilityLabel("Zoom")
+            Button("Zoom In", systemImage: "plus.magnifyingglass") { model.performZoom?(.zoomIn) }
+                .help("Zoom In")
+        }
+        .labelStyle(.iconOnly)
     }
 
     private var color: Binding<Color> {

@@ -12,7 +12,7 @@ private func makeDocument(at seconds: TimeInterval = 0, annotations: [Annotation
             capturedAt: Date(timeIntervalSince1970: 1_700_000_000 + seconds),
             region: Rect(CGRect(x: 10, y: 20, width: 300, height: 200)),
             scale: 2,
-            source: CaptureSource(appName: "Safari", bundleIdentifier: "com.apple.Safari", windowTitle: "Início")
+            source: CaptureSource(appName: "Safari", bundleIdentifier: "com.apple.Safari", windowTitle: "Home")
         ),
         annotations: annotations
     )
@@ -50,7 +50,7 @@ private func withTemporaryDirectory(_ body: (URL) async throws -> Void) async th
 
 @Test func storeRoundTripsDocumentAndAnnotations() async throws {
     try await withTemporaryDirectory { directory in
-        let arrow = Annotation(kind: .arrow, start: Point(x: 1, y: 2), end: Point(x: 3, y: 4), text: "Clique aqui")
+        let arrow = Annotation(kind: .arrow, start: Point(x: 1, y: 2), end: Point(x: 3, y: 4), text: "Click here")
         let document = makeDocument(annotations: [arrow])
         let store = CaptureStore(directory: directory)
         let saved = try await store.save(document, imageData: Data([1, 2, 3]))
@@ -71,7 +71,7 @@ private func withTemporaryDirectory(_ body: (URL) async throws -> Void) async th
 
 @Test func removeAllPreservesForeignFiles() async throws {
     try await withTemporaryDirectory { directory in
-        let foreign = directory.appendingPathComponent("outra-pasta")
+        let foreign = directory.appendingPathComponent("other-folder")
         try FileManager.default.createDirectory(at: foreign, withIntermediateDirectories: true)
         let store = CaptureStore(directory: directory)
         _ = try await store.save(makeDocument(), imageData: Data())
