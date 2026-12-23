@@ -61,7 +61,9 @@ La primera vez que se abre CommandSnap, y de nuevo tras una actualización de ma
 
 ## Fijar en la pantalla
 
-Haz clic en **Fijar en la pantalla** en la miniatura o en el editor para mantener una captura por encima de las demás ventanas. No le quita el foco a la app que estás usando.
+Haz clic en **Fijar miniatura** para mantener la miniatura en la pantalla después de copiar o guardar, hasta que la cierres. Arrástrala por el borde para moverla.
+
+Para mantener la propia captura por encima de las demás ventanas, haz clic en **Fijar en la pantalla** en el editor. No le quita el foco a la app que estás usando.
 
 - Arrastra para moverla. Desplázate, pellizca o arrastra un borde para cambiar el tamaño.
 - Haz clic con el botón derecho para copiar, guardar, editar, ver en tamaño real o cambiar la opacidad.

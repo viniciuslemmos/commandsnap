@@ -61,7 +61,9 @@ Na primeira vez que o CommandSnap abre, e de novo após uma atualização do mac
 
 ## Fixar na tela
 
-Clique em **Fixar na Tela** na miniatura ou no editor para manter uma captura por cima das outras janelas. Ela não tira o foco do app que você está usando.
+Clique em **Fixar Miniatura** para manter a miniatura na tela depois de copiar ou salvar, até você fechá-la. Arraste pela borda para mover.
+
+Para manter a própria captura por cima das outras janelas, clique em **Fixar na Tela** no editor. Ela não tira o foco do app que você está usando.
 
 - Arraste para mover. Role, use o gesto de pinça ou arraste uma borda para mudar o tamanho.
 - Clique com o botão direito para copiar, salvar, editar, ver no tamanho real ou mudar a opacidade.

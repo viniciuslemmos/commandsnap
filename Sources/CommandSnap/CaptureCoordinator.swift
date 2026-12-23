@@ -89,8 +89,11 @@ final class CaptureCoordinator {
         )
     }
 
-    var hasPins: Bool { !pins.isEmpty }
-    func closePins() { pins.closeAll() }
+    var hasPins: Bool { !pins.isEmpty || thumbnails.hasPinned }
+    func closePins() {
+        pins.closeAll()
+        thumbnails.closePinned()
+    }
 
     private func pin(_ capture: StoredCapture, image: CGImage, data: Data) {
         pins.pin(capture, image: image, data: data) { [weak self] in self?.edit(capture) }
@@ -108,8 +111,6 @@ final class CaptureCoordinator {
     private func showThumbnail(for capture: StoredCapture, image: CGImage, data: Data, file: URL?) {
         thumbnails.show(capture, image: image, data: data, file: file) { [weak self] selectingText in
             self?.edit(capture, selectingText: selectingText)
-        } onPin: { [weak self] in
-            self?.pin(capture, image: image, data: data)
         }
     }
 

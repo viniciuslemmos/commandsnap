@@ -61,7 +61,9 @@ The first time CommandSnap opens, and again after a macOS update, macOS prepares
 
 ## Pin to the screen
 
-Click **Pin to Screen** in the thumbnail or the editor to keep a capture above other windows. It doesn't take the focus from the app you're using.
+Click **Pin Thumbnail** to keep the thumbnail on screen after you copy or save, until you close it. Drag its edge to move it.
+
+To keep the capture itself above other windows, click **Pin to Screen** in the editor. It doesn't take the focus from the app you're using.
 
 - Drag to move it. Scroll, pinch or drag an edge to resize it.
 - Right-click for more: copy, save, edit, actual size and opacity.

@@ -1910,6 +1910,29 @@
         }
       }
     },
+    "Pin Thumbnail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pin Thumbnail"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fijar miniatura"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixar Miniatura"
+          }
+        }
+      }
+    },
     "Pin to Screen": {
       "extractionState": "manual",
       "localizations": {
@@ -2757,6 +2780,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Desfazer"
+          }
+        }
+      }
+    },
+    "Unpin Thumbnail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unpin Thumbnail"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desfijar miniatura"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desafixar Miniatura"
           }
         }
       }

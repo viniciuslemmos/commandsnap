@@ -3,6 +3,7 @@ import CommandSnapCore
 import SwiftUI
 
 /// Stacks thumbnails in the bottom-left corner of the screen that contains the pointer.
+/// Pinned ones don't go away on their own and keep their place on whichever screen they're on.
 final class ThumbnailPresenter {
     static let size = CGSize(width: 288, height: 208)
     private static let margin: CGFloat = 20
@@ -12,21 +13,31 @@ final class ThumbnailPresenter {
     private struct Entry {
         let id: UUID
         let panel: NSPanel
+        let model: ThumbnailModel
     }
 
     private var entries: [Entry] = [] { didSet { updateMonitors() } }
     private var screen: NSScreen?
     private var monitors: [Any] = []
+    /// Where pinned thumbnails go back to after being edited.
+    private var pinnedOrigins: [UUID: CGPoint] = [:]
+
+    var hasPinned: Bool { entries.contains { $0.model.isPinned } }
 
     /// - Parameter file: the image dragged into other apps. It must match what the thumbnail shows.
     func show(
         _ capture: StoredCapture, image: CGImage, data: Data, file: URL?,
-        onEdit: @escaping (_ selectingText: Bool) -> Void, onPin: @escaping () -> Void
+        onEdit: @escaping (_ selectingText: Bool) -> Void
     ) {
         close(capture.document.id)
         let id = capture.document.id
         let model = ThumbnailModel(
-            capture: capture, image: image, data: data, file: file, onEdit: onEdit, onPin: onPin
+            capture: capture, image: image, data: data, file: file, isPinned: pinnedOrigins[id] != nil,
+            onEdit: { [weak self] selectingText in
+                self?.rememberPin(id)
+                onEdit(selectingText)
+            },
+            onPinChange: { [weak self] in self?.layout() }
         ) { [weak self] in self?.close(id) }
 
         let panel = NSPanel(
@@ -42,8 +53,11 @@ final class ThumbnailPresenter {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         panel.contentView = FirstMouseHostingView(rootView: ThumbnailView(model: model))
 
-        entries.insert(Entry(id: id, panel: panel), at: 0)
-        while entries.count > Self.maximum { entries.removeLast().panel.orderOut(nil) }
+        entries.insert(Entry(id: id, panel: panel, model: model), at: 0)
+        for entry in entries.filter({ !$0.model.isPinned }).dropFirst(Self.maximum) { close(entry.id) }
+        if let origin = pinnedOrigins.removeValue(forKey: id) {
+            panel.setFrame(CGRect(origin: origin, size: Self.size), display: true)
+        }
         screen = NSScreen.underPointer
         layout()
         panel.orderFrontRegardless()
@@ -52,6 +66,15 @@ final class ThumbnailPresenter {
     func closeAll() {
         entries.forEach { $0.panel.orderOut(nil) }
         entries = []
+    }
+
+    func closePinned() {
+        for entry in entries where entry.model.isPinned { close(entry.id) }
+    }
+
+    private func rememberPin(_ id: UUID) {
+        guard let entry = entries.first(where: { $0.id == id }), entry.model.isPinned else { return }
+        pinnedOrigins[id] = entry.panel.frame.origin
     }
 
     func close(_ id: UUID) {
@@ -86,11 +109,23 @@ final class ThumbnailPresenter {
 
     /// The most recent one is at the bottom.
     private func layout() {
-        guard let area = screen?.visibleFrame else { return }
-        var origin = CGPoint(x: area.minX + Self.margin, y: area.minY + Self.margin)
-        for entry in entries {
+        guard let screen else { return }
+        let area = screen.visibleFrame
+        for entry in entries where entry.model.isPinned {
+            let frame = entry.panel.frame
+            let center = CGPoint(x: frame.midX, y: frame.midY)
+            guard let current = NSScreen.screens.first(where: { $0.frame.contains(center) }),
+                  current.displayID != screen.displayID
+            else { continue }
+            entry.panel.setFrame(Geometry.move(frame, from: current.visibleFrame, to: area), display: true)
+        }
+        let stacked = entries.filter { !$0.model.isPinned }
+        let origins = Geometry.stack(
+            stacked.count, size: Self.size, in: area, margin: Self.margin, spacing: Self.spacing,
+            avoiding: entries.filter(\.model.isPinned).map(\.panel.frame)
+        )
+        for (entry, origin) in zip(stacked, origins) {
             entry.panel.setFrame(CGRect(origin: origin, size: Self.size), display: true)
-            origin.y += Self.size.height + Self.spacing
         }
     }
 }
@@ -101,14 +136,17 @@ final class ThumbnailModel {
     let image: CGImage
     let file: URL?
     private(set) var status: String?
+    /// Stays on screen, even after copying or saving, until the user closes it.
+    private(set) var isPinned: Bool
     private let data: Data
     private let onEdit: (_ selectingText: Bool) -> Void
-    private let onPin: () -> Void
+    private let onPinChange: () -> Void
+    @ObservationIgnored private var statusTask: Task<Void, Never>?
     private let onClose: () -> Void
 
     init(
-        capture: StoredCapture, image: CGImage, data: Data, file: URL?,
-        onEdit: @escaping (_ selectingText: Bool) -> Void, onPin: @escaping () -> Void,
+        capture: StoredCapture, image: CGImage, data: Data, file: URL?, isPinned: Bool = false,
+        onEdit: @escaping (_ selectingText: Bool) -> Void, onPinChange: @escaping () -> Void,
         onClose: @escaping () -> Void
     ) {
         self.capture = capture
@@ -116,7 +154,8 @@ final class ThumbnailModel {
         self.data = data
         self.file = file
         self.onEdit = onEdit
-        self.onPin = onPin
+        self.isPinned = isPinned
+        self.onPinChange = onPinChange
         self.onClose = onClose
     }
 
@@ -141,22 +180,25 @@ final class ThumbnailModel {
     }
 
     func edit(selectingText: Bool = false) {
-        onClose()
+        // Before closing, so a pinned thumbnail can come back to the same place.
         onEdit(selectingText)
+        onClose()
     }
 
-    func pin() {
-        onClose()
-        onPin()
+    func togglePin() {
+        isPinned.toggle()
+        onPinChange()
     }
 
     func close() { onClose() }
 
     private func finish(_ message: String) {
         status = message
-        Task {
+        statusTask?.cancel()
+        statusTask = Task {
             try? await Task.sleep(for: .seconds(0.9))
-            onClose()
+            guard !Task.isCancelled else { return }
+            if isPinned { status = nil } else { onClose() }
         }
     }
 }
@@ -192,8 +234,11 @@ struct ThumbnailView: View {
             HStack(spacing: 4) {
                 Button("Select Text", systemImage: "text.viewfinder") { model.edit(selectingText: true) }
                     .help("Select Text")
-                Button("Pin to Screen", systemImage: "pin", action: model.pin)
-                    .help("Pin to Screen")
+                Button(
+                    model.isPinned ? "Unpin Thumbnail" : "Pin Thumbnail",
+                    systemImage: model.isPinned ? "pin.fill" : "pin", action: model.togglePin
+                )
+                .help(model.isPinned ? "Unpin Thumbnail" : "Pin Thumbnail")
             }
             .labelStyle(.iconOnly)
             .buttonBorderShape(.circle)
@@ -211,8 +256,26 @@ struct ThumbnailView: View {
         .controlSize(.small)
         .padding(12)
         .frame(width: ThumbnailPresenter.size.width, height: ThumbnailPresenter.size.height)
+        .overlay(alignment: .top) {
+            if model.isPinned {
+                Capsule().fill(.tertiary).frame(width: 36, height: 4).padding(.top, 4).allowsHitTesting(false)
+            }
+        }
+        // Dragging the image takes it to another app; dragging anywhere else moves the thumbnail.
+        .background { if model.isPinned { WindowDragArea() } }
         .modifier(SystemPanelBackground())
     }
+}
+
+/// Moves its window when dragged.
+private struct WindowDragArea: NSViewRepresentable {
+    func makeNSView(context: Context) -> WindowDragView { WindowDragView() }
+    func updateNSView(_ view: WindowDragView, context: Context) {}
+}
+
+final class WindowDragView: NSView {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
 }
 
 /// Liquid Glass on macOS 26 or later; the standard system material on earlier versions.
