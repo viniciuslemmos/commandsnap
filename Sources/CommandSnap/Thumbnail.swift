@@ -51,7 +51,7 @@ final class ThumbnailPresenter {
         panel.isReleasedWhenClosed = false
         panel.becomesKeyOnlyIfNeeded = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        panel.contentView = FirstMouseHostingView(rootView: ThumbnailView(model: model))
+        panel.contentView = FirstMouseHostingView(rootView: AnyView(ThumbnailView(model: model)))
 
         entries.insert(Entry(id: id, panel: panel, model: model), at: 0)
         for entry in entries.filter({ !$0.model.isPinned }).dropFirst(Self.maximum) { close(entry.id) }
@@ -301,6 +301,7 @@ struct FloatingButtonStyle: ViewModifier {
 }
 
 /// Lets buttons respond to the first click without activating the app.
-final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+/// Not generic: a generic one crashes the Swift 6.3 optimizer (Xcode 26).
+final class FirstMouseHostingView: NSHostingView<AnyView> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }

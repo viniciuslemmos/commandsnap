@@ -88,7 +88,7 @@ final class PinView: NSView {
         self.fileName = fileName
         self.actualSize = actualSize
         let button = PinCloseButton()
-        closeButton = FirstMouseHostingView(rootView: button)
+        closeButton = FirstMouseHostingView(rootView: AnyView(button))
         super.init(frame: CGRect(origin: .zero, size: actualSize))
         wantsLayer = true
         layer?.contents = image
