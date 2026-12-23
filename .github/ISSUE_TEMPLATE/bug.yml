@@ -1,0 +1,59 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can write in English, Portuguese or Spanish.
+        Pode escrever em português. · Puedes escribir en español.
+
+        **Issues are public.** Before attaching a screenshot, check that it doesn't show anything private.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include what you expected instead. Screenshots and videos help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      placeholder: |
+        1. Press ⇧⌘4 and select an area
+        2. Click the thumbnail
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: CommandSnap version
+      description: In the menu bar menu, choose About CommandSnap.
+      placeholder: 0.1.0 (9)
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      description: In the Apple menu, choose About This Mac.
+      placeholder: "26.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: mac
+    attributes:
+      label: Mac
+      options:
+        - Apple silicon (M1 or later)
+        - Intel
+        - I don't know
+    validations:
+      required: true
+  - type: input
+    id: displays
+    attributes:
+      label: Displays
+      description: If it's about capturing or positioning, how many displays do you use, and which ones?

@@ -99,6 +99,10 @@ O histórico guarda automaticamente as 100 capturas mais recentes (você pode es
 
 - Primeira versão pública, com instalador e atualizações automáticas
 
+## Como contribuir
+
+Relatos de erros, ideias, traduções e código são bem-vindos. Veja o [guia de contribuição](CONTRIBUTING.pt-BR.md).
+
 ## Licença
 
-O código usa a licença [GPLv3](LICENSE). O nome, o logotipo e o ícone do CommandSnap não fazem parte dessa licença. As atualizações automáticas usam o [Sparkle](https://sparkle-project.org), sob a licença MIT. Os arquivos da marca estão em [docs/brand](docs/brand).
+O código usa a licença [GPLv3](LICENSE). O nome, o logotipo e o ícone do CommandSnap não fazem parte dessa licença; veja a [política de uso da marca](docs/legal/TRADEMARKS.pt-BR.md). As atualizações automáticas usam o [Sparkle](https://sparkle-project.org), sob a licença MIT. Os arquivos da marca estão em [docs/brand](docs/brand).

@@ -99,6 +99,10 @@ The history automatically keeps the 100 most recent captures (you can choose fro
 
 - First public version, with an installer and automatic updates
 
+## Contributing
+
+Bug reports, ideas, translations and code are welcome. See the [contributing guide](CONTRIBUTING.md).
+
 ## License
 
-The code is licensed under the [GPLv3](LICENSE). The CommandSnap name, logo and icon are not covered by that license. Automatic updates use [Sparkle](https://sparkle-project.org), under the MIT license. Brand files are in [docs/brand](docs/brand).
+The code is licensed under the [GPLv3](LICENSE). The CommandSnap name, logo and icon are not covered by that license; see the [trademark policy](docs/legal/TRADEMARKS.md). Automatic updates use [Sparkle](https://sparkle-project.org), under the MIT license. Brand files are in [docs/brand](docs/brand).

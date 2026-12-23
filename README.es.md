@@ -99,6 +99,10 @@ El historial conserva automáticamente las 100 capturas más recientes (puedes e
 
 - Primera versión pública, con instalador y actualizaciones automáticas
 
+## Cómo contribuir
+
+Los informes de errores, las ideas, las traducciones y el código son bienvenidos. Consulta la [guía de contribución](CONTRIBUTING.es.md).
+
 ## Licencia
 
-El código se distribuye bajo la licencia [GPLv3](LICENSE). El nombre, el logotipo y el icono de CommandSnap no están cubiertos por esa licencia. Las actualizaciones automáticas usan [Sparkle](https://sparkle-project.org), con licencia MIT. Los archivos de la marca están en [docs/brand](docs/brand).
+El código se distribuye bajo la licencia [GPLv3](LICENSE). El nombre, el logotipo y el icono de CommandSnap no están cubiertos por esa licencia; consulta la [política de uso de la marca](docs/legal/TRADEMARKS.es.md). Las actualizaciones automáticas usan [Sparkle](https://sparkle-project.org), con licencia MIT. Los archivos de la marca están en [docs/brand](docs/brand).
