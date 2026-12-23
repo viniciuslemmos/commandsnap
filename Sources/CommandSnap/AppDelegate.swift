@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         recording.onActiveChange = { [weak self] active in
             if active { self?.hotKeys.unregisterAll() } else { self?.installHotKeys() }
         }
+        TextCopier.shared.prepare()
         if ScreenPermission.isGranted {
             explainShortcutsOnce()
         } else {

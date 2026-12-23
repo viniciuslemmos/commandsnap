@@ -36,9 +36,11 @@ final class Preferences {
             // Empty data means the user removed the shortcut.
             if let data = defaults.data(forKey: Key.shortcut(command)) {
                 shortcuts[command] = try? JSONDecoder().decode(Shortcut.self, from: data)
-            } else {
-                shortcuts[command] = command.defaultShortcut
             }
+        }
+        // A default never takes over a combination the user already chose for another command.
+        for command in CaptureCommand.allCases where defaults.data(forKey: Key.shortcut(command)) == nil {
+            if self.command(using: command.defaultShortcut) == nil { shortcuts[command] = command.defaultShortcut }
         }
     }
 

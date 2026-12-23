@@ -19,7 +19,7 @@ final class ThumbnailPresenter {
     private var monitors: [Any] = []
 
     /// - Parameter file: the image dragged into other apps. It must match what the thumbnail shows.
-    func show(_ capture: StoredCapture, image: CGImage, data: Data, file: URL?, onEdit: @escaping () -> Void) {
+    func show(_ capture: StoredCapture, image: CGImage, data: Data, file: URL?, onEdit: @escaping (_ selectingText: Bool) -> Void) {
         close(capture.document.id)
         let id = capture.document.id
         let model = ThumbnailModel(
@@ -99,12 +99,12 @@ final class ThumbnailModel {
     let file: URL?
     private(set) var status: String?
     private let data: Data
-    private let onEdit: () -> Void
+    private let onEdit: (_ selectingText: Bool) -> Void
     private let onClose: () -> Void
 
     init(
         capture: StoredCapture, image: CGImage, data: Data, file: URL?,
-        onEdit: @escaping () -> Void, onClose: @escaping () -> Void
+        onEdit: @escaping (_ selectingText: Bool) -> Void, onClose: @escaping () -> Void
     ) {
         self.capture = capture
         self.image = image
@@ -134,9 +134,9 @@ final class ThumbnailModel {
         }
     }
 
-    func edit() {
+    func edit(selectingText: Bool = false) {
         onClose()
-        onEdit()
+        onEdit(selectingText)
     }
 
     func close() { onClose() }
@@ -170,12 +170,20 @@ struct ThumbnailView: View {
                     .frame(height: 24)
             } else {
                 HStack {
-                    Button("Edit", systemImage: "pencil.tip.crop.circle", action: model.edit)
+                    Button("Edit", systemImage: "pencil.tip.crop.circle") { model.edit() }
                     Button("Copy", systemImage: "doc.on.doc", action: model.copy)
                     Button("Save", systemImage: "square.and.arrow.down", action: model.save)
                 }
                 .frame(height: 24)
             }
+        }
+        .overlay(alignment: .topLeading) {
+            Button("Select Text", systemImage: "text.viewfinder") { model.edit(selectingText: true) }
+                .labelStyle(.iconOnly)
+                .buttonBorderShape(.circle)
+                .modifier(FloatingButtonStyle())
+                .padding(6)
+                .help("Select Text")
         }
         .overlay(alignment: .topTrailing) {
             Button("Close", systemImage: "xmark", action: model.close)

@@ -128,6 +128,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
     private var gesture: Gesture?
     private var textView: NSTextView?
     private var editedText: Annotation?
+    private var liveText: LiveTextView?
     private let textUndoManager = UndoManager()
 
     init(model: EditorModel) {
@@ -164,7 +165,23 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             window?.invalidateCursorRects(for: self)
         }
         styleTextView()
+        updateLiveText()
         needsDisplay = true
+    }
+
+    private func updateLiveText() {
+        let isActive = model.tool == .selectText
+        if let liveText, !isActive || liveText.document != model.document {
+            liveText.close()
+            self.liveText = nil
+            window?.makeFirstResponder(self)
+        }
+        if isActive, liveText == nil {
+            let view = LiveTextView(model: model)
+            addSubview(view)
+            liveText = view
+        }
+        window?.invalidateCursorRects(for: self)
     }
 
     // MARK: - Drawing
@@ -224,7 +241,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
 
     override func resetCursorRects() {
         let cursor: NSCursor = switch model.tool {
-        case .select: .arrow
+        case .select, .selectText: .arrow
         case .text: .iBeam
         default: .crosshair
         }
@@ -441,13 +458,17 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         let key = event.charactersIgnoringModifiers?.lowercased()
         switch event.keyCode {
         case 53: // Esc
-            if model.tool == .crop { model.cancelCrop() } else { model.select(nil) }
+            switch model.tool {
+            case .crop: model.cancelCrop()
+            case .selectText: model.stopSelectingText()
+            default: model.select(nil)
+            }
         case 36, 76: // Return
             if model.tool == .crop { model.finishCrop() }
         case 51, 117: // Delete
             model.deleteSelection()
         default:
-            if modifiers.isEmpty, let tool = EditorTool.allCases.first(where: { $0.key == key }) {
+            if modifiers.isEmpty, let tool = EditorTool.drawingTools.first(where: { $0.key == key }) {
                 model.choose(tool)
                 window?.invalidateCursorRects(for: self)
             } else {

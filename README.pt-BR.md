@@ -15,6 +15,7 @@
 
 - Captura de tela inteira, área ou janela
 - Atalhos globais e menu na barra de menus
+- Cópia de texto de qualquer parte da tela, lido no próprio Mac com o reconhecimento de texto da Apple
 - Miniatura flutuante para editar, copiar, salvar ou arrastar para outro app
 - Editor com setas, linhas, formas, texto, numeração, desfoque e recorte
 - Anotações sempre editáveis: reabra uma captura recente e continue de onde parou
@@ -27,12 +28,13 @@
 | ⇧⌘3 | Capturar a tela onde está o ponteiro |
 | ⇧⌘4 | Capturar uma área |
 | ⇧⌘5 | Capturar uma janela |
+| ⇧⌘2 | Copiar o texto de uma área |
 
 Você pode trocá-los em **Ajustes… › Atalhos**, no menu da barra de menus.
 
 Durante a seleção, **Espaço** alterna entre área e janela, e **Esc** cancela.
 
-Os atalhos padrão são os mesmos da captura nativa do macOS, que tem prioridade. Para usá-los no CommandSnap, abra **Ajustes do Sistema › Teclado › Atalhos de Teclado… › Capturas de Tela** e desative os do macOS.
+Os atalhos padrão de captura são os mesmos da captura nativa do macOS, que tem prioridade. Para usá-los no CommandSnap, abra **Ajustes do Sistema › Teclado › Atalhos de Teclado… › Capturas de Tela** e desative os do macOS.
 
 ## Editor
 
@@ -49,6 +51,12 @@ Os atalhos padrão são os mesmos da captura nativa do macOS, que tem prioridade
 - As setas têm quatro estilos: reta, dupla, curva e afunilada. Arraste a alça do meio da seta curva para dobrá-la.
 - Dê zoom pelos controles da barra inferior, com o gesto de pinça ou com **⌘ + rolagem**. **⌘0** mostra o tamanho real e **⌘9** ajusta à janela.
 - **⌘C** copia, **⌘S** salva e **⌘Z** desfaz. **Concluído** (**⌘Return**) fecha o editor e traz de volta a miniatura com as edições.
+
+## Copiar texto
+
+Pressione **⇧⌘2** e selecione uma área para copiar o texto dela; a imagem não vai para o histórico. Em uma captura já feita, clique em **Selecionar Texto** na miniatura ou no editor (**⇧⌘C**), arraste sobre as palavras que quiser e pressione **⌘C**. As partes desfocadas e recortadas não podem ser selecionadas. Em capturas muito grandes, a seleção pode parar no limite do trecho em que começou; **Copiar Tudo** copia o texto inteiro.
+
+Na primeira vez que o CommandSnap abre, e de novo após uma atualização do macOS, o sistema prepara o reconhecimento de texto em segundo plano, o que pode levar alguns minutos. Depois disso, a leitura leva cerca de um segundo ou menos na maioria das seleções.
 
 ## Compilar
 
@@ -78,7 +86,7 @@ O histórico guarda automaticamente as 100 capturas mais recentes (você pode es
 
 ## Próximos passos
 
-- OCR, fixar capturas na tela, instalador e atualizações automáticas
+- Fixar capturas na tela, instalador e atualizações automáticas
 
 ## Licença
 

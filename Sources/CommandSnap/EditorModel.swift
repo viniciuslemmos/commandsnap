@@ -1,9 +1,14 @@
 import AppKit
 import CommandSnapCore
 import Observation
+import VisionKit
 
 enum EditorTool: String, CaseIterable, Identifiable {
     case select, arrow, line, rectangle, ellipse, text, step, blur, crop
+    /// Has its own button instead of a place among the drawing tools.
+    case selectText
+
+    static let drawingTools = allCases.filter { $0 != .selectText }
 
     var id: Self { self }
 
@@ -18,6 +23,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .step: String(localized: "Numbering")
         case .blur: String(localized: "Blur")
         case .crop: String(localized: "Crop")
+        case .selectText: String(localized: "Select Text")
         }
     }
 
@@ -32,10 +38,11 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .step: "1.circle"
         case .blur: "checkerboard.rectangle"
         case .crop: "crop"
+        case .selectText: "text.viewfinder"
         }
     }
 
-    /// Single key that picks the tool.
+    /// Single key that picks a drawing tool.
     var key: String {
         switch self {
         case .select: "v"
@@ -47,6 +54,7 @@ enum EditorTool: String, CaseIterable, Identifiable {
         case .step: "n"
         case .blur: "b"
         case .crop: "c"
+        case .selectText: ""
         }
     }
 
@@ -102,6 +110,8 @@ final class EditorModel {
     /// Crop being adjusted; only takes effect once applied.
     var cropDraft: CGRect? { didSet { onChange?() } }
     var status: String?
+    /// `nil` while the text is being read.
+    var textSelection: TextSelection?
     private(set) var zoom = 1.0
 
     @ObservationIgnored var onChange: (() -> Void)?
@@ -111,6 +121,7 @@ final class EditorModel {
     /// Receives the final document and image when the user finishes editing.
     @ObservationIgnored var onDone: ((CaptureDocument, CGImage, Data) -> Void)?
     @ObservationIgnored private var isFinishing = false
+    @ObservationIgnored private var toolBeforeText = EditorTool.select
     @ObservationIgnored private let folder: URL
     @ObservationIgnored private let store: CaptureStore
     @ObservationIgnored private var gestureStart: CaptureDocument?
@@ -150,6 +161,20 @@ final class EditorModel {
         selectionID = nil
         cropDraft = newTool == .crop ? document.crop?.cgRect ?? fullRect : nil
         onChange?()
+    }
+
+    func startSelectingText() {
+        guard tool != .selectText else { return }
+        // Some Macs don't support Live Text: copy everything instead.
+        guard ImageAnalyzer.isSupported else {
+            return export { _, image, _ in TextCopier.shared.copyText(from: image) }
+        }
+        toolBeforeText = tool == .crop ? .select : tool
+        choose(.selectText)
+    }
+
+    func stopSelectingText() {
+        if tool == .selectText { choose(toolBeforeText) }
     }
 
     func select(_ annotation: Annotation?) {
@@ -295,6 +320,13 @@ final class EditorModel {
         }
     }
 
+    func copyText(_ text: String) {
+        guard Clipboard.copy(text: text) else {
+            return Alerts.show(title: String(localized: "Couldn’t copy"), message: String(localized: "Try again."))
+        }
+        show(String(localized: "Text copied"))
+    }
+
     func save() {
         export { model, _, data in
             do {
@@ -335,8 +367,13 @@ final class EditorModel {
     }
 
     @concurrent
+    static func render(_ document: CaptureDocument, base: CGImage) async throws -> CGImage {
+        try AnnotationRenderer.render(document, base: base)
+    }
+
+    @concurrent
     private static func png(_ document: CaptureDocument, base: CGImage) async throws -> (CGImage, Data) {
-        let image = try AnnotationRenderer.render(document, base: base)
+        let image = try await render(document, base: base)
         return (image, try ImageExport.png(from: image, scale: document.metadata.scale))
     }
 

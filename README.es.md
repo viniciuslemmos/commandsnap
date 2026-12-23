@@ -15,6 +15,7 @@
 
 - Captura de toda la pantalla, un área o una ventana
 - Atajos globales y menú en la barra de menús
+- Copia de texto de cualquier parte de la pantalla, leído en el propio Mac con el reconocimiento de texto de Apple
 - Miniatura flotante para editar, copiar, guardar o arrastrar a otra app
 - Editor con flechas, líneas, formas, texto, numeración, desenfoque y recorte
 - Anotaciones siempre editables: vuelve a abrir una captura reciente y continúa donde la dejaste
@@ -27,12 +28,13 @@
 | ⇧⌘3 | Capturar la pantalla donde está el puntero |
 | ⇧⌘4 | Capturar un área |
 | ⇧⌘5 | Capturar una ventana |
+| ⇧⌘2 | Copiar el texto de un área |
 
 Puedes cambiarlos en **Ajustes… › Atajos**, en el menú de la barra de menús.
 
 Durante la selección, **Espacio** alterna entre área y ventana, y **Esc** cancela.
 
-Los atajos predeterminados son los mismos de las capturas nativas de macOS, que tienen prioridad. Para usarlos en CommandSnap, abre **Ajustes del Sistema › Teclado › Atajos de teclado… › Capturas de pantalla** y desactiva los de macOS.
+Los atajos predeterminados de captura son los mismos de las capturas nativas de macOS, que tienen prioridad. Para usarlos en CommandSnap, abre **Ajustes del Sistema › Teclado › Atajos de teclado… › Capturas de pantalla** y desactiva los de macOS.
 
 ## Editor
 
@@ -49,6 +51,12 @@ Los atajos predeterminados son los mismos de las capturas nativas de macOS, que 
 - Las flechas tienen cuatro estilos: recta, doble, curva y afinada. Arrastra el control central de la flecha curva para doblarla.
 - Usa el zoom con los controles de la barra inferior, con el gesto de pellizcar o con **⌘ + desplazamiento**. **⌘0** muestra el tamaño real y **⌘9** ajusta a la ventana.
 - **⌘C** copia, **⌘S** guarda y **⌘Z** deshace. **Listo** (**⌘Intro**) cierra el editor y devuelve la miniatura con tus cambios.
+
+## Copiar texto
+
+Pulsa **⇧⌘2** y selecciona un área para copiar su texto; la imagen no se guarda en el historial. En una captura ya hecha, haz clic en **Seleccionar texto** en la miniatura o en el editor (**⇧⌘C**), arrastra sobre las palabras que quieras y pulsa **⌘C**. Las partes desenfocadas y recortadas no se pueden seleccionar. En capturas muy grandes, la selección puede detenerse en el límite de la parte donde empezó; **Copiar todo** copia el texto completo.
+
+La primera vez que se abre CommandSnap, y de nuevo tras una actualización de macOS, el sistema prepara el reconocimiento de texto en segundo plano, lo que puede tardar unos minutos. Después, la lectura tarda alrededor de un segundo o menos en la mayoría de las selecciones.
 
 ## Compilar
 
@@ -78,7 +86,7 @@ El historial conserva automáticamente las 100 capturas más recientes (puedes e
 
 ## Próximos pasos
 
-- OCR, fijar capturas en la pantalla, instalador y actualizaciones automáticas
+- Fijar capturas en la pantalla, instalador y actualizaciones automáticas
 
 ## Licencia
 

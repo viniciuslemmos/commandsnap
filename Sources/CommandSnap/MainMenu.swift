@@ -24,6 +24,7 @@ enum MainMenu {
             .separator(),
             item(String(localized: "Cut"), #selector(NSText.cut(_:)), "x"),
             item(String(localized: "Copy"), #selector(NSText.copy(_:)), "c"),
+            item(String(localized: "Select Text"), #selector(EditorWindowController.toggleTextSelection(_:)), "c", [.command, .shift]),
             item(String(localized: "Paste"), #selector(NSText.paste(_:)), "v"),
             item(String(localized: "Delete"), #selector(NSText.delete(_:))),
             item(String(localized: "Select All"), #selector(NSText.selectAll(_:)), "a"),

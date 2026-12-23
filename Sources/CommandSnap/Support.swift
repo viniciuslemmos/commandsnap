@@ -20,6 +20,11 @@ enum AppFolders {
 }
 
 enum Clipboard {
+    static func copy(text: String) -> Bool {
+        NSPasteboard.general.clearContents()
+        return NSPasteboard.general.setString(text, forType: .string)
+    }
+
     static func copy(png data: Data) -> Bool {
         let item = NSPasteboardItem()
         item.setData(data, forType: .png)

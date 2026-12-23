@@ -6,15 +6,18 @@ import SwiftUI
 final class EditorPresenter {
     private var controllers: [UUID: EditorWindowController] = [:]
 
-    /// - Parameter onDone: receives the result when the user clicks Done.
+    /// - Parameters:
+    ///   - selectingText: opens ready to select text on the image.
+    ///   - onDone: receives the result when the user clicks Done.
     func open(
-        _ capture: StoredCapture, store: CaptureStore,
+        _ capture: StoredCapture, store: CaptureStore, selectingText: Bool,
         onDone: @escaping (CaptureDocument, CGImage, Data) -> Void
     ) {
         let id = capture.document.id
         if let existing = controllers[id] {
             NSApp.activate()
             existing.window?.makeKeyAndOrderFront(nil)
+            if selectingText { existing.startSelectingText() }
             return
         }
         guard let base = ImageExport.load(capture.imageURL) else {
@@ -37,6 +40,7 @@ final class EditorPresenter {
         if let window = controller.window { DockPresence.windowOpened(window) }
         NSApp.activate()
         controller.showWindow(nil)
+        if selectingText { controller.startSelectingText() }
     }
 
     func closeAll() { controllers.values.forEach { $0.close() } }
@@ -75,7 +79,21 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    @objc func copy(_ sender: Any?) { model.copy() }
+    func startSelectingText() { model.startSelectingText() }
+
+    /// Copies the selected text, if any; otherwise, the image.
+    @objc func copy(_ sender: Any?) {
+        if model.tool == .selectText, let text = model.textSelection?.selected, !text.isEmpty {
+            model.copyText(text)
+        } else {
+            model.copy()
+        }
+    }
+
+    @objc func toggleTextSelection(_ sender: Any?) {
+        if model.tool == .selectText { model.stopSelectingText() } else { model.startSelectingText() }
+    }
+
     @objc func saveDocument(_ sender: Any?) { model.save() }
 
     func windowWillClose(_ notification: Notification) {
@@ -99,7 +117,7 @@ struct EditorView: View {
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Picker("Tool", selection: Binding(get: { model.tool }, set: { model.choose($0) })) {
-                    ForEach(EditorTool.allCases) { tool in
+                    ForEach(EditorTool.drawingTools) { tool in
                         Label(tool.title, systemImage: tool.symbol)
                             .help("\(tool.title) (\(tool.key.uppercased()))")
                             .tag(tool)
@@ -118,6 +136,11 @@ struct EditorView: View {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button("Copy", systemImage: "doc.on.doc", action: model.copy)
                     .help("Copy image (⌘C)")
+                Toggle("Select Text", systemImage: EditorTool.selectText.symbol, isOn: Binding(
+                    get: { model.tool == .selectText },
+                    set: { $0 ? model.startSelectingText() : model.stopSelectingText() }
+                ))
+                .help("Select Text (⇧⌘C)")
                 Button("Save", systemImage: "square.and.arrow.down", action: model.save)
                     .help("Save image (⌘S)")
             }
@@ -140,7 +163,7 @@ struct EditorView: View {
         ZStack {
             message
             HStack {
-                if model.tool != .crop { styleControls }
+                if model.tool != .crop, model.tool != .selectText { styleControls }
                 Spacer()
                 zoomControls
             }
@@ -161,6 +184,29 @@ struct EditorView: View {
             }
         } else if let status = model.status {
             Label(status, systemImage: "checkmark.circle.fill")
+        } else if model.tool == .selectText {
+            textControls
+        }
+    }
+
+    @ViewBuilder private var textControls: some View {
+        if let text = model.textSelection {
+            if text.all.isEmpty {
+                Label("No text found", systemImage: "text.magnifyingglass")
+            } else {
+                HStack {
+                    Text("Drag over the text you want")
+                    Button("Copy All") { model.copyText(text.all) }
+                    Button("Copy Selection") { model.copyText(text.selected) }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(text.selected.isEmpty)
+                }
+            }
+        } else {
+            HStack {
+                ProgressView().controlSize(.small)
+                Text("Reading text…")
+            }
         }
     }
 

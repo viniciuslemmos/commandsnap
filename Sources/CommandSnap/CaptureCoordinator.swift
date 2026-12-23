@@ -73,11 +73,11 @@ final class CaptureCoordinator {
         }
     }
 
-    func edit(_ capture: StoredCapture) {
+    func edit(_ capture: StoredCapture, selectingText: Bool = false) {
         // An unedited thumbnail would be out of date from here on.
         thumbnails.close(capture.document.id)
         // Reload the document: it may have been edited after it was listed.
-        editors.open(store.reload(capture), store: store) { [weak self] document, image, data in
+        editors.open(store.reload(capture), store: store, selectingText: selectingText) { [weak self] document, image, data in
             self?.finishEditing(StoredCapture(document: document, folder: capture.folder), image: image, data: data)
         }
     }
@@ -92,7 +92,9 @@ final class CaptureCoordinator {
     }
 
     private func showThumbnail(for capture: StoredCapture, image: CGImage, data: Data, file: URL?) {
-        thumbnails.show(capture, image: image, data: data, file: file) { [weak self] in self?.edit(capture) }
+        thumbnails.show(capture, image: image, data: data, file: file) { [weak self] selectingText in
+            self?.edit(capture, selectingText: selectingText)
+        }
     }
 
     private func refreshRecent() {
@@ -107,6 +109,17 @@ final class CaptureCoordinator {
             let window = WindowFinder.visibleWindows().first { $0.processID == frontmost }
             let captured = try await ScreenCapturer.captureDisplay(displayID)
             try await deliver(captured, kind: .screen, window: window)
+
+        case .text:
+            // Only the text is kept: the image never goes to the history.
+            switch await SelectionOverlay(mode: .area).run() {
+            case .area(let region, let displayID):
+                TextCopier.shared.copyText(from: try await ScreenCapturer.captureDisplay(displayID, region: region).image)
+            case .window(let window):
+                TextCopier.shared.copyText(from: try await ScreenCapturer.captureWindow(window.id).image)
+            case nil:
+                return
+            }
 
         case .area, .window:
             let overlay = SelectionOverlay(mode: command == .area ? .area : .window)

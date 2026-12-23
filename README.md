@@ -15,6 +15,7 @@
 
 - Capture the entire screen, an area or a window
 - Global shortcuts and a menu bar menu
+- Copy text from anything on screen, read on your Mac with Apple's text recognition
 - Floating thumbnail to edit, copy, save or drag into another app
 - Editor with arrows, lines, shapes, text, numbering, blur and crop
 - Annotations stay editable: reopen a recent capture and pick up where you left off
@@ -27,12 +28,13 @@
 | ⇧⌘3 | Capture the screen the pointer is on |
 | ⇧⌘4 | Capture an area |
 | ⇧⌘5 | Capture a window |
+| ⇧⌘2 | Copy the text in an area |
 
 You can change them in **Settings… › Shortcuts**, from the menu bar menu.
 
 While selecting, **Space** switches between area and window, and **Esc** cancels.
 
-The default shortcuts are the same as those of the built-in macOS screenshots, which take priority. To use them in CommandSnap, open **System Settings › Keyboard › Keyboard Shortcuts… › Screenshots** and turn off the macOS ones.
+The default capture shortcuts are the same as those of the built-in macOS screenshots, which take priority. To use them in CommandSnap, open **System Settings › Keyboard › Keyboard Shortcuts… › Screenshots** and turn off the macOS ones.
 
 ## Editor
 
@@ -49,6 +51,12 @@ The default shortcuts are the same as those of the built-in macOS screenshots, w
 - Arrows come in four styles: straight, double, curved and tapered. Drag the middle handle of a curved arrow to bend it.
 - Zoom with the controls in the bottom bar, by pinching, or with **⌘ + scroll**. **⌘0** shows the actual size and **⌘9** fits the window.
 - **⌘C** copies, **⌘S** saves and **⌘Z** undoes. **Done** (**⌘Return**) closes the editor and brings back the thumbnail with your edits.
+
+## Copy text
+
+Press **⇧⌘2** and select an area to copy its text; the image isn't saved to the history. For a capture you already took, click **Select Text** in the thumbnail or the editor (**⇧⌘C**), drag over the words you want and press **⌘C**. Blurred and cropped parts can't be selected. In very large captures, a selection may stop at the edge of the part it started in; **Copy All** copies everything.
+
+The first time CommandSnap opens, and again after a macOS update, macOS prepares its text recognition in the background, which can take a few minutes. After that, reading takes about a second or less for most selections.
 
 ## Build
 
@@ -78,7 +86,7 @@ The history automatically keeps the 100 most recent captures (you can choose fro
 
 ## Roadmap
 
-- OCR, pinning captures to the screen, an installer and automatic updates
+- Pinning captures to the screen, an installer and automatic updates
 
 ## License
 
