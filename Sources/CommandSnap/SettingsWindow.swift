@@ -66,7 +66,9 @@ private struct GeneralSettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Open at login", isOn: Binding(get: { loginStatus != .notRegistered && loginStatus != .notFound }, set: setLogin))
+                Toggle("Open at login", isOn: Binding(
+                    get: { loginStatus != .notRegistered && loginStatus != .notFound }, set: { setLogin($0) }
+                ))
                 if loginStatus == .requiresApproval {
                     LabeledContent("Allow CommandSnap in System Settings to finish.") {
                         Button("Open Settings") { SMAppService.openSystemSettingsLoginItems() }
@@ -93,7 +95,8 @@ private struct GeneralSettings: View {
                 }
             }
             Section {
-                Picker("Keep in history", selection: Binding(get: { preferences.historyLimit }, set: setLimit)) {
+                // Closures, not `set: setLimit`: passing the method crashes the Swift 6.3 compiler (Xcode 26).
+                Picker("Keep in history", selection: Binding(get: { preferences.historyLimit }, set: { setLimit($0) })) {
                     ForEach(Preferences.historyLimits, id: \.self) { Text("\($0) captures").tag($0) }
                 }
                 .id(pickerVersion)
