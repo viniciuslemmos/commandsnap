@@ -4,7 +4,7 @@ import CommandSnapCore
 /// Reads the text in an image and copies it. Everything runs on this Mac.
 final class TextCopier {
     static let shared = TextCopier()
-    private let notices = NoticePresenter()
+    private let notices = NoticePresenter.shared
     private var current: Task<Void, Never>?
     private var preparation: Task<Void, Never>?
     private var isReady = false

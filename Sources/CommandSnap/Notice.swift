@@ -3,6 +3,8 @@ import SwiftUI
 
 /// Short floating message at the bottom of the screen, for actions with no window of their own.
 final class NoticePresenter {
+    static let shared = NoticePresenter()
+
     struct Notice {
         var title: String
         var detail: String?

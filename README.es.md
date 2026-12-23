@@ -15,6 +15,7 @@
 
 - Captura de toda la pantalla, un área o una ventana
 - Atajos globales y menú en la barra de menús
+- Capturas fijadas en la pantalla, flotando sobre las demás ventanas
 - Copia de texto de cualquier parte de la pantalla, leído en el propio Mac con el reconocimiento de texto de Apple
 - Miniatura flotante para editar, copiar, guardar o arrastrar a otra app
 - Editor con flechas, líneas, formas, texto, numeración, desenfoque y recorte
@@ -58,6 +59,14 @@ Pulsa **⇧⌘2** y selecciona un área para copiar su texto; la imagen no se gu
 
 La primera vez que se abre CommandSnap, y de nuevo tras una actualización de macOS, el sistema prepara el reconocimiento de texto en segundo plano, lo que puede tardar unos minutos. Después, la lectura tarda alrededor de un segundo o menos en la mayoría de las selecciones.
 
+## Fijar en la pantalla
+
+Haz clic en **Fijar en la pantalla** en la miniatura o en el editor para mantener una captura por encima de las demás ventanas. No le quita el foco a la app que estás usando.
+
+- Arrastra para moverla. Desplázate, pellizca o arrastra un borde para cambiar el tamaño.
+- Haz clic con el botón derecho para copiar, guardar, editar, ver en tamaño real o cambiar la opacidad.
+- Con doble clic se edita, y la X la cierra. **Cerrar capturas fijadas**, en el menú de la barra de menús, las cierra todas.
+
 ## Compilar
 
 Funciona en macOS 14 o posterior. Para compilar se necesita Xcode 26 o posterior.
@@ -86,7 +95,7 @@ El historial conserva automáticamente las 100 capturas más recientes (puedes e
 
 ## Próximos pasos
 
-- Fijar capturas en la pantalla, instalador y actualizaciones automáticas
+- Instalador y actualizaciones automáticas
 
 ## Licencia
 

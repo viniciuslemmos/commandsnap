@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
     private var shortcutsItem: NSMenuItem?
     private var recentItem: NSMenuItem?
+    private var closePinsItem: NSMenuItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installStatusItem()
@@ -52,6 +53,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         recentItem = addItem(
             String(localized: "Edit Recent Capture"), symbol: "pencil.tip.crop.circle", action: nil, to: menu
         )
+        closePinsItem = addItem(
+            String(localized: "Close Pinned Captures"), symbol: "pin.slash", action: #selector(closePins), to: menu
+        )
         addItem(String(localized: "Open Screenshots Folder"), symbol: "folder", action: #selector(openSavedFolder), to: menu)
         addItem(String(localized: "Show History in Finder"), symbol: "clock", action: #selector(openHistory), to: menu)
         addItem(String(localized: "Delete History…"), symbol: "trash", action: #selector(clearHistory), to: menu)
@@ -74,10 +78,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return item
     }
 
-    /// The item is only visible while macOS still uses the same shortcuts.
     func menuNeedsUpdate(_ menu: NSMenu) {
         guard menu == statusItem?.menu else { return }
+        // Items that only make sense in some situations.
         shortcutsItem?.isHidden = SystemShortcuts.conflicts.isEmpty
+        closePinsItem?.isHidden = !coordinator.hasPins
 
         let submenu = NSMenu()
         for (index, capture) in coordinator.recent.enumerated() {
@@ -132,6 +137,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         coordinator.start(command)
     }
 
+    @objc private func closePins() { coordinator.closePins() }
     @objc private func openSavedFolder() { open(AppFolders.saved) }
     @objc private func openHistory() { open(AppFolders.history) }
 

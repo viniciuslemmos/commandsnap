@@ -120,6 +120,8 @@ final class EditorModel {
     @ObservationIgnored var performZoom: ((ZoomCommand) -> Void)?
     /// Receives the final document and image when the user finishes editing.
     @ObservationIgnored var onDone: ((CaptureDocument, CGImage, Data) -> Void)?
+    /// Receives the image as it is now, to pin it to the screen.
+    @ObservationIgnored var onPin: ((CaptureDocument, CGImage, Data) -> Void)?
     @ObservationIgnored private var isFinishing = false
     @ObservationIgnored private var toolBeforeText = EditorTool.select
     @ObservationIgnored private let folder: URL
@@ -344,6 +346,8 @@ final class EditorModel {
             }
         }
     }
+
+    func pin() { export { model, image, data in model.onPin?(model.document, image, data) } }
 
     func done() {
         guard !isFinishing else { return }

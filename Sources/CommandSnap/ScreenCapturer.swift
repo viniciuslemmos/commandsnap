@@ -28,9 +28,10 @@ enum ScreenCapturer {
         guard let display = content.displays.first(where: { $0.displayID == displayID }) else {
             throw CaptureError.displayNotFound
         }
-        // Thumbnails and the selection overlay never show up in captures; the editor is a regular window and does.
+        // Thumbnails and the selection overlay never show up in captures. The editor and pinned captures do.
         let ownPanels = content.windows.filter {
             $0.owningApplication?.processID == getpid() && $0.windowLayer != 0
+                && !(NSApp.window(withWindowNumber: Int($0.windowID)) is PinPanel)
         }
         let filter = SCContentFilter(display: display, excludingWindows: ownPanels)
         let scale = CGFloat(filter.pointPixelScale)

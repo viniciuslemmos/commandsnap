@@ -8,9 +8,11 @@ final class EditorPresenter {
 
     /// - Parameters:
     ///   - selectingText: opens ready to select text on the image.
+    ///   - onPin: receives the image to pin to the screen.
     ///   - onDone: receives the result when the user clicks Done.
     func open(
         _ capture: StoredCapture, store: CaptureStore, selectingText: Bool,
+        onPin: @escaping (CaptureDocument, CGImage, Data) -> Void,
         onDone: @escaping (CaptureDocument, CGImage, Data) -> Void
     ) {
         let id = capture.document.id
@@ -28,6 +30,7 @@ final class EditorPresenter {
             return
         }
         let model = EditorModel(capture: capture, base: base, store: store)
+        model.onPin = onPin
         model.onDone = { [weak self] document, image, data in
             self?.controllers[id]?.close()
             onDone(document, image, data)
@@ -67,7 +70,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         let area = (NSScreen.underPointer ?? NSScreen.main)?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1200, height: 800)
         let image = model.visibleRect.size
         let size = CGSize(
-            width: min(max(image.width + 80, 1000), area.width * 0.9),
+            width: min(max(image.width + 80, 1060), area.width * 0.9),
             height: min(max(image.height + 140, 520), area.height * 0.9)
         )
         window.setFrame(
@@ -113,7 +116,7 @@ struct EditorView: View {
             bottomBar
         }
         // Narrower than this, toolbar items move to the overflow menu in some languages.
-        .frame(minWidth: 960, minHeight: 420)
+        .frame(minWidth: 1020, minHeight: 420)
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Picker("Tool", selection: Binding(get: { model.tool }, set: { model.choose($0) })) {
@@ -141,14 +144,18 @@ struct EditorView: View {
                     set: { $0 ? model.startSelectingText() : model.stopSelectingText() }
                 ))
                 .help("Select Text (⇧⌘C)")
+                Button("Pin to Screen", systemImage: "pin", action: model.pin)
+                    .help("Pin to Screen")
                 Button("Save", systemImage: "square.and.arrow.down", action: model.save)
                     .help("Save image (⌘S)")
             }
-            // Pushes Done to the trailing edge, away from the other buttons.
+            // Pushes Done to the trailing edge, away from the other buttons even in a narrow window.
             if #available(macOS 26, *) {
                 ToolbarSpacer(.flexible, placement: .primaryAction)
+                ToolbarItem(placement: .primaryAction) { Color.clear.frame(width: 16, height: 1).accessibilityHidden(true) }
+                    .sharedBackgroundVisibility(.hidden)
             } else {
-                ToolbarItem(placement: .primaryAction) { Spacer() }
+                ToolbarItem(placement: .primaryAction) { Spacer(minLength: 24) }
             }
             ToolbarItem(placement: .primaryAction) {
                 Button("Done", action: model.done)

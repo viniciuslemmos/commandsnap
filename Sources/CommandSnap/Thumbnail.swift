@@ -19,11 +19,14 @@ final class ThumbnailPresenter {
     private var monitors: [Any] = []
 
     /// - Parameter file: the image dragged into other apps. It must match what the thumbnail shows.
-    func show(_ capture: StoredCapture, image: CGImage, data: Data, file: URL?, onEdit: @escaping (_ selectingText: Bool) -> Void) {
+    func show(
+        _ capture: StoredCapture, image: CGImage, data: Data, file: URL?,
+        onEdit: @escaping (_ selectingText: Bool) -> Void, onPin: @escaping () -> Void
+    ) {
         close(capture.document.id)
         let id = capture.document.id
         let model = ThumbnailModel(
-            capture: capture, image: image, data: data, file: file, onEdit: onEdit
+            capture: capture, image: image, data: data, file: file, onEdit: onEdit, onPin: onPin
         ) { [weak self] in self?.close(id) }
 
         let panel = NSPanel(
@@ -100,17 +103,20 @@ final class ThumbnailModel {
     private(set) var status: String?
     private let data: Data
     private let onEdit: (_ selectingText: Bool) -> Void
+    private let onPin: () -> Void
     private let onClose: () -> Void
 
     init(
         capture: StoredCapture, image: CGImage, data: Data, file: URL?,
-        onEdit: @escaping (_ selectingText: Bool) -> Void, onClose: @escaping () -> Void
+        onEdit: @escaping (_ selectingText: Bool) -> Void, onPin: @escaping () -> Void,
+        onClose: @escaping () -> Void
     ) {
         self.capture = capture
         self.image = image
         self.data = data
         self.file = file
         self.onEdit = onEdit
+        self.onPin = onPin
         self.onClose = onClose
     }
 
@@ -137,6 +143,11 @@ final class ThumbnailModel {
     func edit(selectingText: Bool = false) {
         onClose()
         onEdit(selectingText)
+    }
+
+    func pin() {
+        onClose()
+        onPin()
     }
 
     func close() { onClose() }
@@ -178,12 +189,16 @@ struct ThumbnailView: View {
             }
         }
         .overlay(alignment: .topLeading) {
-            Button("Select Text", systemImage: "text.viewfinder") { model.edit(selectingText: true) }
-                .labelStyle(.iconOnly)
-                .buttonBorderShape(.circle)
-                .modifier(FloatingButtonStyle())
-                .padding(6)
-                .help("Select Text")
+            HStack(spacing: 4) {
+                Button("Select Text", systemImage: "text.viewfinder") { model.edit(selectingText: true) }
+                    .help("Select Text")
+                Button("Pin to Screen", systemImage: "pin", action: model.pin)
+                    .help("Pin to Screen")
+            }
+            .labelStyle(.iconOnly)
+            .buttonBorderShape(.circle)
+            .modifier(FloatingButtonStyle())
+            .padding(6)
         }
         .overlay(alignment: .topTrailing) {
             Button("Close", systemImage: "xmark", action: model.close)
@@ -212,7 +227,7 @@ struct SystemPanelBackground: ViewModifier {
 }
 
 /// Glass button that stays legible over any image.
-private struct FloatingButtonStyle: ViewModifier {
+struct FloatingButtonStyle: ViewModifier {
     func body(content: Content) -> some View {
         if #available(macOS 26, *) {
             content.buttonStyle(.glass)
@@ -223,6 +238,6 @@ private struct FloatingButtonStyle: ViewModifier {
 }
 
 /// Lets buttons respond to the first click without activating the app.
-private final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }

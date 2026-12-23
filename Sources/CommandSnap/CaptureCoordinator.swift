@@ -6,6 +6,7 @@ final class CaptureCoordinator {
     private let store: CaptureStore
     private let thumbnails = ThumbnailPresenter()
     private let editors = EditorPresenter()
+    private let pins = PinPresenter()
     private var isCapturing = false
     /// Most recent captures, to reopen in the editor.
     private(set) var recent: [StoredCapture] = []
@@ -77,9 +78,22 @@ final class CaptureCoordinator {
         // An unedited thumbnail would be out of date from here on.
         thumbnails.close(capture.document.id)
         // Reload the document: it may have been edited after it was listed.
-        editors.open(store.reload(capture), store: store, selectingText: selectingText) { [weak self] document, image, data in
-            self?.finishEditing(StoredCapture(document: document, folder: capture.folder), image: image, data: data)
-        }
+        editors.open(
+            store.reload(capture), store: store, selectingText: selectingText,
+            onPin: { [weak self] document, image, data in
+                self?.pin(StoredCapture(document: document, folder: capture.folder), image: image, data: data)
+            },
+            onDone: { [weak self] document, image, data in
+                self?.finishEditing(StoredCapture(document: document, folder: capture.folder), image: image, data: data)
+            }
+        )
+    }
+
+    var hasPins: Bool { !pins.isEmpty }
+    func closePins() { pins.closeAll() }
+
+    private func pin(_ capture: StoredCapture, image: CGImage, data: Data) {
+        pins.pin(capture, image: image, data: data) { [weak self] in self?.edit(capture) }
     }
 
     private func finishEditing(_ capture: StoredCapture, image: CGImage, data: Data) {
@@ -94,6 +108,8 @@ final class CaptureCoordinator {
     private func showThumbnail(for capture: StoredCapture, image: CGImage, data: Data, file: URL?) {
         thumbnails.show(capture, image: image, data: data, file: file) { [weak self] selectingText in
             self?.edit(capture, selectingText: selectingText)
+        } onPin: { [weak self] in
+            self?.pin(capture, image: image, data: data)
         }
     }
 

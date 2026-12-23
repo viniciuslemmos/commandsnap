@@ -15,6 +15,7 @@
 
 - Capture the entire screen, an area or a window
 - Global shortcuts and a menu bar menu
+- Pin captures to the screen, floating above other windows
 - Copy text from anything on screen, read on your Mac with Apple's text recognition
 - Floating thumbnail to edit, copy, save or drag into another app
 - Editor with arrows, lines, shapes, text, numbering, blur and crop
@@ -58,6 +59,14 @@ Press **⇧⌘2** and select an area to copy its text; the image isn't saved to 
 
 The first time CommandSnap opens, and again after a macOS update, macOS prepares its text recognition in the background, which can take a few minutes. After that, reading takes about a second or less for most selections.
 
+## Pin to the screen
+
+Click **Pin to Screen** in the thumbnail or the editor to keep a capture above other windows. It doesn't take the focus from the app you're using.
+
+- Drag to move it. Scroll, pinch or drag an edge to resize it.
+- Right-click for more: copy, save, edit, actual size and opacity.
+- Double-click to edit, and click the X to close. **Close Pinned Captures**, in the menu bar menu, closes them all.
+
 ## Build
 
 Runs on macOS 14 or later. Building requires Xcode 26 or later.
@@ -86,7 +95,7 @@ The history automatically keeps the 100 most recent captures (you can choose fro
 
 ## Roadmap
 
-- Pinning captures to the screen, an installer and automatic updates
+- An installer and automatic updates
 
 ## License
 
