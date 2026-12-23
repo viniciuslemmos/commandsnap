@@ -9,7 +9,9 @@
 
 **Capture sem limites.** Captura de tela para Mac: nativa, leve e de código aberto.
 
-> Em desenvolvimento inicial. Ainda não há instalador; é preciso compilar.
+**[Baixar para Mac](https://github.com/viniciuslemmos/commandsnap/releases/latest)** · Gratuito. macOS 14 ou mais novo, Apple Silicon e Intel.
+
+![Editor do CommandSnap com uma captura anotada](docs/images/editor-pt-BR.webp)
 
 ## Recursos
 
@@ -69,6 +71,14 @@ Para manter a própria captura por cima das outras janelas, clique em **Fixar na
 - Clique com o botão direito para copiar, salvar, editar, ver no tamanho real ou mudar a opacidade.
 - Dois cliques editam, e o X fecha. **Fechar Capturas Fixadas**, no menu da barra de menus, fecha todas.
 
+## Instalar
+
+1. Baixe o arquivo `.dmg` da [versão mais recente](https://github.com/viniciuslemmos/commandsnap/releases/latest) e abra-o.
+2. Arraste o CommandSnap para **Aplicativos** e abra-o por lá. Ele fica na barra de menus.
+3. Quando o macOS pedir, ative o CommandSnap em **Ajustes do Sistema › Privacidade e Segurança › Gravação do Áudio do Sistema e da Tela** e abra o app novamente.
+
+O app é assinado e verificado pela Apple. Ele pode buscar novas versões sozinho, se você permitir, ou quando você escolher **Buscar Atualizações…** no menu.
+
 ## Compilar
 
 Funciona no macOS 14 ou mais novo. Para compilar, é preciso o Xcode 26 ou mais novo.
@@ -94,10 +104,6 @@ O histórico guarda automaticamente as 100 capturas mais recentes (você pode es
 - `Sources/CommandSnapCore`: modelo, histórico e exportação, sem interface
 - `Sources/CommandSnap`: app para macOS
 - `Resources/Localizable.xcstrings`: textos da interface nos três idiomas
-
-## Próximos passos
-
-- Primeira versão pública, com instalador e atualizações automáticas
 
 ## Como contribuir
 

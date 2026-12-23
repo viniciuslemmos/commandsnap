@@ -9,7 +9,9 @@
 
 **Capture without limits.** Native, lightweight, open-source screenshots for Mac.
 
-> Early development. There is no installer yet; you need to build it.
+**[Download for Mac](https://github.com/viniciuslemmos/commandsnap/releases/latest)** · Free. macOS 14 or later, Apple silicon and Intel.
+
+![CommandSnap editor with an annotated capture](docs/images/editor-en.webp)
 
 ## Features
 
@@ -69,6 +71,14 @@ To keep the capture itself above other windows, click **Pin to Screen** in the e
 - Right-click for more: copy, save, edit, actual size and opacity.
 - Double-click to edit, and click the X to close. **Close Pinned Captures**, in the menu bar menu, closes them all.
 
+## Install
+
+1. Download the `.dmg` file from the [latest version](https://github.com/viniciuslemmos/commandsnap/releases/latest) and open it.
+2. Drag CommandSnap to **Applications** and open it from there. It lives in the menu bar.
+3. When macOS asks, turn on CommandSnap in **System Settings › Privacy & Security › Screen & System Audio Recording**, then reopen the app.
+
+The app is signed and checked by Apple. It can look for new versions on its own if you allow it, or whenever you choose **Check for Updates…** from the menu.
+
 ## Build
 
 Runs on macOS 14 or later. Building requires Xcode 26 or later.
@@ -94,10 +104,6 @@ The history automatically keeps the 100 most recent captures (you can choose fro
 - `Sources/CommandSnapCore`: model, history and export, with no user interface
 - `Sources/CommandSnap`: the macOS app
 - `Resources/Localizable.xcstrings`: interface text in all three languages
-
-## Roadmap
-
-- First public version, with an installer and automatic updates
 
 ## Contributing
 
