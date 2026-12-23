@@ -80,14 +80,14 @@ open build/CommandSnap.app
 
 The first time, turn on CommandSnap in **System Settings › Privacy & Security › Screen & System Audio Recording**, then reopen the app.
 
-To run the tests: `swift test`.
+To run the tests: `swift test`. To create the installer, see [Releasing](docs/RELEASING.md).
 
 ## Where files are stored
 
 - **Saved screenshots:** `~/Pictures/CommandSnap`, or the folder you choose in Settings
 - **History:** `~/Library/Application Support/CommandSnap/Captures`
 
-The history automatically keeps the 100 most recent captures (you can choose from 10 to 500 in Settings), without encryption of its own. It stores the original images without annotations, including any parts you blurred or cropped out; images copied or saved from the editor don't contain those parts. To erase it, choose **Delete History…** from the menu. The app sends nothing over the internet.
+The history automatically keeps the 100 most recent captures (you can choose from 10 to 500 in Settings), without encryption of its own. It stores the original images without annotations, including any parts you blurred or cropped out; images copied or saved from the editor don't contain those parts. To erase it, choose **Delete History…** from the menu. Your captures never leave your Mac: the only thing the app does online is check for new versions, in release builds and if you allow it.
 
 ## Project structure
 
@@ -97,8 +97,8 @@ The history automatically keeps the 100 most recent captures (you can choose fro
 
 ## Roadmap
 
-- An installer and automatic updates
+- First public version, with an installer and automatic updates
 
 ## License
 
-The code is licensed under the [GPLv3](LICENSE). The CommandSnap name, logo and icon are not covered by that license. Brand files are in [docs/brand](docs/brand).
+The code is licensed under the [GPLv3](LICENSE). The CommandSnap name, logo and icon are not covered by that license. Automatic updates use [Sparkle](https://sparkle-project.org), under the MIT license. Brand files are in [docs/brand](docs/brand).

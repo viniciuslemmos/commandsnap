@@ -80,14 +80,14 @@ open build/CommandSnap.app
 
 La primera vez, activa CommandSnap en **Ajustes del Sistema › Privacidad y seguridad › Grabación de pantalla y del audio del sistema** y vuelve a abrir la app.
 
-Para ejecutar las pruebas: `swift test`.
+Para ejecutar las pruebas: `swift test`. Para crear el instalador, consulta [Releasing](docs/RELEASING.md) (en inglés).
 
 ## Dónde se guardan los archivos
 
 - **Capturas guardadas:** `~/Imágenes/CommandSnap` (`~/Pictures/CommandSnap` en Terminal), o la carpeta que elijas en Ajustes
 - **Historial:** `~/Library/Application Support/CommandSnap/Captures`
 
-El historial conserva automáticamente las 100 capturas más recientes (puedes elegir de 10 a 500 en Ajustes), sin cifrado propio. Guarda las imágenes originales sin las anotaciones, incluidas las partes que desenfocaste o recortaste; las imágenes copiadas o guardadas desde el editor no contienen esas partes. Para borrarlo, usa **Eliminar historial…** en el menú. La app no envía nada por internet.
+El historial conserva automáticamente las 100 capturas más recientes (puedes elegir de 10 a 500 en Ajustes), sin cifrado propio. Guarda las imágenes originales sin las anotaciones, incluidas las partes que desenfocaste o recortaste; las imágenes copiadas o guardadas desde el editor no contienen esas partes. Para borrarlo, usa **Eliminar historial…** en el menú. Tus capturas nunca salen de tu Mac: lo único que la app hace por internet es buscar nuevas versiones, en las versiones publicadas y si lo permites.
 
 ## Estructura del proyecto
 
@@ -97,8 +97,8 @@ El historial conserva automáticamente las 100 capturas más recientes (puedes e
 
 ## Próximos pasos
 
-- Instalador y actualizaciones automáticas
+- Primera versión pública, con instalador y actualizaciones automáticas
 
 ## Licencia
 
-El código se distribuye bajo la licencia [GPLv3](LICENSE). El nombre, el logotipo y el icono de CommandSnap no están cubiertos por esa licencia. Los archivos de la marca están en [docs/brand](docs/brand).
+El código se distribuye bajo la licencia [GPLv3](LICENSE). El nombre, el logotipo y el icono de CommandSnap no están cubiertos por esa licencia. Las actualizaciones automáticas usan [Sparkle](https://sparkle-project.org), con licencia MIT. Los archivos de la marca están en [docs/brand](docs/brand).

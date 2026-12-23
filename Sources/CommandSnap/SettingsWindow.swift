@@ -73,6 +73,11 @@ private struct GeneralSettings: View {
                     }
                 }
             }
+            if Updater.shared.isAvailable {
+                Section {
+                    Toggle("Check for updates automatically", isOn: Bindable(Updater.shared).checksAutomatically)
+                }
+            }
             Section {
                 LabeledContent("Save screenshots to") {
                     HStack {
@@ -105,6 +110,7 @@ private struct GeneralSettings: View {
         // The user may have changed it in System Settings.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             loginStatus = SMAppService.mainApp.status
+            Updater.shared.refresh()
         }
     }
 

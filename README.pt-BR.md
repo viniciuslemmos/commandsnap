@@ -80,14 +80,14 @@ open build/CommandSnap.app
 
 Na primeira vez, ative o CommandSnap em **Ajustes do Sistema › Privacidade e Segurança › Gravação do Áudio do Sistema e da Tela** e abra o app novamente.
 
-Para rodar os testes: `swift test`.
+Para rodar os testes: `swift test`. Para criar o instalador, veja [Releasing](docs/RELEASING.md) (em inglês).
 
 ## Onde ficam os arquivos
 
 - **Capturas salvas:** `~/Imagens/CommandSnap` (`~/Pictures/CommandSnap` no Terminal), ou a pasta que você escolher nos Ajustes
 - **Histórico:** `~/Library/Application Support/CommandSnap/Captures`
 
-O histórico guarda automaticamente as 100 capturas mais recentes (você pode escolher de 10 a 500 nos Ajustes), sem criptografia própria. As imagens originais ficam nele sem as anotações, inclusive as partes que você desfocou ou recortou; a imagem copiada ou salva pelo editor não contém essas partes. Para apagá-lo, use **Apagar Histórico…** no menu. O app não envia nada pela internet.
+O histórico guarda automaticamente as 100 capturas mais recentes (você pode escolher de 10 a 500 nos Ajustes), sem criptografia própria. As imagens originais ficam nele sem as anotações, inclusive as partes que você desfocou ou recortou; a imagem copiada ou salva pelo editor não contém essas partes. Para apagá-lo, use **Apagar Histórico…** no menu. Suas capturas nunca saem do seu Mac: a única coisa que o app faz pela internet é buscar novas versões, nas versões publicadas e se você permitir.
 
 ## Estrutura do projeto
 
@@ -97,8 +97,8 @@ O histórico guarda automaticamente as 100 capturas mais recentes (você pode es
 
 ## Próximos passos
 
-- Instalador e atualizações automáticas
+- Primeira versão pública, com instalador e atualizações automáticas
 
 ## Licença
 
-O código usa a licença [GPLv3](LICENSE). O nome, o logotipo e o ícone do CommandSnap não fazem parte dessa licença. Os arquivos da marca estão em [docs/brand](docs/brand).
+O código usa a licença [GPLv3](LICENSE). O nome, o logotipo e o ícone do CommandSnap não fazem parte dessa licença. As atualizações automáticas usam o [Sparkle](https://sparkle-project.org), sob a licença MIT. Os arquivos da marca estão em [docs/brand](docs/brand).

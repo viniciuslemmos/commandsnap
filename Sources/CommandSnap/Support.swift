@@ -86,14 +86,15 @@ extension URL {
 
 /// Shows the app in the Dock and the app switcher while it has regular windows.
 enum DockPresence {
+    /// Windows, or objects that show windows of their own.
     private static var windows: Set<ObjectIdentifier> = []
 
-    static func windowOpened(_ window: NSWindow) {
+    static func windowOpened(_ window: AnyObject) {
         windows.insert(ObjectIdentifier(window))
         NSApp.setActivationPolicy(.regular)
     }
 
-    static func windowClosed(_ window: NSWindow) {
+    static func windowClosed(_ window: AnyObject) {
         windows.remove(ObjectIdentifier(window))
         if windows.isEmpty { NSApp.setActivationPolicy(.accessory) }
     }

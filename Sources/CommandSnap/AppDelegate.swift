@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var shortcutsItem: NSMenuItem?
     private var recentItem: NSMenuItem?
     private var closePinsItem: NSMenuItem?
+    private var updatesItem: NSMenuItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installStatusItem()
@@ -24,6 +25,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if active { self?.hotKeys.unregisterAll() } else { self?.installHotKeys() }
         }
         TextCopier.shared.prepare()
+        Updater.shared.start()
+        updatesItem?.isHidden = !Updater.shared.isAvailable
         if ScreenPermission.isGranted {
             explainShortcutsOnce()
         } else {
@@ -62,6 +65,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         addItem(String(localized: "Settings…"), symbol: "gearshape", action: #selector(showSettings), to: menu)
             .keyEquivalent = ","
+        updatesItem = addItem(
+            String(localized: "Check for Updates…"), symbol: "arrow.triangle.2.circlepath", action: #selector(checkForUpdates), to: menu
+        )
         addItem(String(localized: "About CommandSnap"), symbol: "info.circle", action: #selector(showAbout), to: menu)
         let quit = menu.addItem(
             withTitle: String(localized: "Quit CommandSnap"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"
@@ -162,6 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if confirmed { coordinator.clearHistory() }
     }
 
+    @objc private func checkForUpdates() { Updater.shared.checkForUpdates() }
     @objc func showSettings() { settings.show() }
 
     @objc func showAbout() {
