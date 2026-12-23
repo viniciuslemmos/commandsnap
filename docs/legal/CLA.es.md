@@ -1,10 +1,8 @@
 [English](CLA.md) · [Português](CLA.pt-BR.md) · **Español**
 
-> **BORRADOR, aún sin validez.** Pendiente de revisión jurídica. Los elementos entre [CORCHETES] todavía deben completarse.
-
 # Acuerdo de Licencia de Contribución de CommandSnap
 
-Versión 1.0 · [FECHA]
+Versión 1.0 · 23 de diciembre de 2026
 
 Gracias por contribuir a CommandSnap.
 
@@ -12,7 +10,7 @@ Gracias por contribuir a CommandSnap.
 
 ## 1. A quién y qué abarca este acuerdo
 
-- **"Nosotros"** significa ArtMídia Soluções, responsable de CommandSnap, y quien asuma el proyecto más adelante, como otra empresa.
+- **"Nosotros"** significa Vinicius Lemos de Souza Melo, con el nombre comercial ArtMídia Soluções (CNPJ 27.014.598/0001-24, Brasil), responsable de CommandSnap, y quien asuma el proyecto más adelante, como otra empresa.
 - **"Tú"** significa la persona que acepta este acuerdo y, si contribuyes en nombre de una empresa u otra organización, también esa organización.
 - **"Contribución"** significa todo lo que envíes intencionadamente para incluirlo en CommandSnap, como código, traducciones, documentación o diseño. Las ideas, los informes de errores y los comentarios no son Contribuciones, salvo que incluyan material que propongas añadir.
 

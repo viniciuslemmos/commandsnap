@@ -1,16 +1,14 @@
 [English](TRADEMARKS.md) · [Português](TRADEMARKS.pt-BR.md) · **Español**
 
-> **BORRADOR, aún sin validez.** Pendiente de revisión jurídica. Los elementos entre [CORCHETES] todavía deben completarse.
-
 # Política de Uso de la Marca CommandSnap
 
-Versión 1.0 · [FECHA]
+Versión 1.0 · 23 de diciembre de 2026
 
 **En resumen:** el código es abierto, y puedes modificarlo y compartirlo. El nombre y el icono indican a las personas que una app es nuestra; por eso, una versión modificada que distribuyas necesita los suyos.
 
 ## Qué abarca esta política
 
-Las **marcas de CommandSnap** son el nombre CommandSnap, el logotipo, el símbolo y el icono de la app. Pertenecen a ArtMídia Soluções.
+Las **marcas de CommandSnap** son el nombre CommandSnap, el logotipo, el símbolo y el icono de la app. Pertenecen a Vinicius Lemos de Souza Melo, con el nombre comercial ArtMídia Soluções (CNPJ 27.014.598/0001-24, Brasil).
 
 La [GPLv3](../../LICENSE) abarca el código. No concede derechos sobre las marcas ni sobre los archivos de imagen que las contienen: `docs/brand/`, `Resources/Assets.xcassets/AppIcon.appiconset/` y `Resources/MenuBarIcon.svg`. Puedes copiar esos archivos, sin modificarlos, como parte de una copia de este repositorio.
 

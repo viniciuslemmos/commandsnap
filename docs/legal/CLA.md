@@ -1,10 +1,8 @@
 **English** · [Português](CLA.pt-BR.md) · [Español](CLA.es.md)
 
-> **DRAFT, not in force.** Pending legal review. Items in [BRACKETS] are still to be filled in.
-
 # CommandSnap Contributor License Agreement
 
-Version 1.0 · [DATE]
+Version 1.0 · December 23, 2026
 
 Thank you for contributing to CommandSnap.
 
@@ -12,7 +10,7 @@ Thank you for contributing to CommandSnap.
 
 ## 1. Who and what this covers
 
-- **"We"** means ArtMídia Soluções, which maintains CommandSnap, and anyone who later takes over the project, such as another company.
+- **"We"** means Vinicius Lemos de Souza Melo, trading as ArtMídia Soluções (CNPJ 27.014.598/0001-24, Brazil), who maintains CommandSnap, and anyone who later takes over the project, such as another company.
 - **"You"** means the person who accepts this agreement and, if you contribute on behalf of a company or other organization, that organization too.
 - **"Contribution"** means anything you intentionally submit for inclusion in CommandSnap, such as code, translations, documentation or design. Ideas, bug reports and comments aren't Contributions, unless they include material you propose to add.
 
