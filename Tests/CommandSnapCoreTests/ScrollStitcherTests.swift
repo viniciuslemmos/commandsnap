@@ -85,15 +85,28 @@ private func frame(_ offset: Int, of page: Page = page) throws -> CGImage {
 @Test func fixedHeaderAndFooterAppearOnce() throws {
     let bars = Page(width: 160, height: 60, seed: 99)
     func screen(_ offset: Int) throws -> CGImage {
-        try image(160, view) { x, y in y < 30 ? bars.at(x, y) / 2 : y >= 180 ? bars.at(x, y - 150) / 2 : page.at(x, y - 30 + offset) }
+        try image(160, view) { x, y in
+            if y < 30 { return bars.at(x, y) / 2 }
+            if y >= 180 { return bars.at(x, y - 150) / 2 }
+            return page.at(x, y - 30 + offset)
+        }
     }
     var stitcher = ScrollStitcher()
     for offset in [0, 50, 130, 200, 310, 400] { #expect(stitcher.add(try screen(offset)) == (offset == 0 ? .still : .moved)) }
     let result = try #require(stitcher.makeImage())
     #expect(result.height == 600)
-    let expected = (0..<600).flatMap { y in (0..<160).map { x in
-        y < 30 ? bars.at(x, y) / 2 : y >= 580 ? bars.at(x, y - 550) / 2 : page.at(x, y - 30)
-    } }
+    var expected: [UInt8] = []
+    for y in 0..<600 {
+        for x in 0..<160 {
+            if y < 30 {
+                expected.append(bars.at(x, y) / 2)
+            } else if y >= 580 {
+                expected.append(bars.at(x, y - 550) / 2)
+            } else {
+                expected.append(page.at(x, y - 30))
+            }
+        }
+    }
     #expect(try shades(result) == expected)
 }
 
@@ -103,7 +116,8 @@ private func frame(_ offset: Int, of page: Page = page) throws -> CGImage {
     for offset in stride(from: 0, through: 700, by: 50) {
         _ = stitcher.add(try image(160, view) { x, y in
             let value = page.at(x, y + offset)
-            return y >= view - 2 ? UInt8((Int(value) * 3 + 110) / 4) : value
+            let faded = (Int(value) * 3 + 110) / 4
+            return y >= view - 2 ? UInt8(faded) : value
         })
     }
     let result = try shades(try #require(stitcher.makeImage()))
@@ -144,12 +158,14 @@ private func frame(_ offset: Int, of page: Page = page) throws -> CGImage {
         guard (5..<13).contains(row) else { return 250 }
         // The same words in every row, and a narrow column that changes.
         if (10..<30).contains(x) { return numbers.at(x, y / 18 * 16 + 6 + row - 5) }
-        return (40..<130).contains(x) && x % 23 < 15 && (x + row) % 3 != 0 ? 60 : 250
+        let isWord = (40..<130).contains(x) && x % 23 < 15
+        return isWord && (x + row) % 3 != 0 ? 60 : 250
     }
     func screen(_ offset: Int) throws -> CGImage {
         try image(160, view) { x, y in
-            let value = shade(x, y + offset)
-            return highlightsRowUnderPointer && (y + offset) / 18 == (100 + offset) / 18 ? value - 14 : value
+            let value: UInt8 = shade(x, y + offset)
+            let isUnderPointer = (y + offset) / 18 == (100 + offset) / 18
+            return highlightsRowUnderPointer && isUnderPointer ? value - 14 : value
         }
     }
     for jump in [7, 18, 36, 61, 90, 126, 154, 230, 315, 320, 375, 400] {
@@ -174,7 +190,11 @@ private func frame(_ offset: Int, of page: Page = page) throws -> CGImage {
     func screen(_ offset: Int, _ tick: Int) throws -> CGImage {
         // A “video” in a corner that changes completely every time.
         try image(160, view) { x, y in
-            x >= 120 && (60..<100).contains(y) ? UInt8(truncatingIfNeeded: ((x &* 73_856_093) ^ (y &* 19_349_663) ^ (tick &* 83_492_791)) >> 7) : page.at(x, y + offset)
+            guard x >= 120, (60..<100).contains(y) else { return page.at(x, y + offset) }
+            var noise: Int = x &* 73_856_093
+            noise ^= y &* 19_349_663
+            noise ^= tick &* 83_492_791
+            return UInt8(truncatingIfNeeded: noise >> 7)
         }
     }
     var stitcher = ScrollStitcher()
