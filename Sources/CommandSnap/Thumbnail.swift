@@ -2,25 +2,40 @@ import AppKit
 import CommandSnapCore
 import SwiftUI
 
-/// Stacks thumbnails in the bottom-left corner of the screen that contains the pointer.
-/// Pinned ones don't go away on their own and keep their place on whichever screen they're on.
+/// Lists thumbnails in the bottom-left corner of the screen that contains the pointer, oldest at the bottom.
+/// Pinned ones leave the list and keep their place on whichever screen they're on.
 final class ThumbnailPresenter {
-    static let size = CGSize(width: 288, height: 208)
     private static let margin: CGFloat = 20
-    private static let spacing: CGFloat = 12
-    private static let maximum = 4
+    /// Older ones are closed beyond this, but stay in the history.
+    private static let maximum = 30
 
     private struct Entry {
-        let id: UUID
-        let panel: NSPanel
         let model: ThumbnailModel
+        /// Only while pinned.
+        var panel: NSPanel?
+        var id: UUID { model.capture.document.id }
     }
 
+    /// Newest first.
     private var entries: [Entry] = [] { didSet { updateMonitors() } }
+    private let list = ThumbnailList()
+    private lazy var listPanel: NSPanel = {
+        let panel = Self.makePanel(ThumbnailListView(list: list))
+        // The cards have their own: this one wouldn't follow them while scrolling.
+        panel.hasShadow = false
+        return panel
+    }()
     private var screen: NSScreen?
     private var monitors: [Any] = []
     /// Where pinned thumbnails go back to after being edited.
     private var pinnedOrigins: [UUID: CGPoint] = [:]
+
+    init() {
+        list.onCloseAll = { [weak self] in
+            self?.entries.removeAll { !$0.model.isPinned }
+            self?.layout()
+        }
+    }
 
     var hasPinned: Bool { entries.contains { $0.model.isPinned } }
 
@@ -37,12 +52,78 @@ final class ThumbnailPresenter {
                 self?.rememberPin(id)
                 onEdit(selectingText)
             },
-            onPinChange: { [weak self] in self?.layout() }
+            onPinChange: { [weak self] in self?.pinChanged(id) }
         ) { [weak self] in self?.close(id) }
 
+        // By when they were taken, so editing one doesn't change its place.
+        let date = capture.document.metadata.capturedAt
+        let index = entries.firstIndex { $0.model.capture.document.metadata.capturedAt <= date } ?? entries.endIndex
+        entries.insert(Entry(model: model), at: index)
+        let excess = entries.filter { !$0.model.isPinned }.dropFirst(Self.maximum)
+        // The one being shown stays, even if it's the oldest.
+        for entry in excess where entry.id != id { close(entry.id) }
+        if let origin = pinnedOrigins.removeValue(forKey: id) {
+            showPinned(id, frame: CGRect(origin: origin, size: model.size))
+        }
+        screen = NSScreen.underPointer
+        layout()
+        if !model.isPinned { list.reveal(id) }
+    }
+
+    func closeAll() {
+        entries.forEach { $0.panel?.orderOut(nil) }
+        entries = []
+        layout()
+    }
+
+    func closePinned() {
+        for entry in entries where entry.model.isPinned { close(entry.id) }
+    }
+
+    func close(_ id: UUID) {
+        guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+        entries.remove(at: index).panel?.orderOut(nil)
+        layout()
+    }
+
+    // MARK: - Pinning
+
+    private func rememberPin(_ id: UUID) {
+        guard let panel = entries.first(where: { $0.id == id })?.panel else { return }
+        pinnedOrigins[id] = panel.frame.origin
+    }
+
+    /// Pinning takes the thumbnail out of the list without moving it; unpinning puts it back.
+    private func pinChanged(_ id: UUID) {
+        guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+        let model = entries[index].model
+        if model.isPinned {
+            let place = model.frameInList, content = listPanel.frame
+            showPinned(id, frame: CGRect(
+                x: content.minX + place.minX, y: content.maxY - place.maxY, width: model.size.width, height: model.size.height
+            ))
+        } else {
+            entries[index].panel?.orderOut(nil)
+            entries[index].panel = nil
+        }
+        layout()
+        if !model.isPinned { list.reveal(id) }
+    }
+
+    private func showPinned(_ id: UUID, frame: CGRect) {
+        guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+        let panel = Self.makePanel(ThumbnailView(model: entries[index].model))
+        let center = CGPoint(x: frame.midX, y: frame.midY)
+        let area = NSScreen.screens.first { $0.frame.contains(center) }?.visibleFrame
+        // Keeps it inside the screen: editing may have changed its height.
+        panel.setFrame(area.map { Geometry.move(frame, from: $0, to: $0) } ?? frame, display: true)
+        panel.orderFrontRegardless()
+        entries[index].panel = panel
+    }
+
+    private static func makePanel(_ content: some View) -> NSPanel {
         let panel = NSPanel(
-            contentRect: CGRect(origin: .zero, size: Self.size),
-            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
+            contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
         )
         panel.level = .floating
         panel.isOpaque = false
@@ -51,37 +132,14 @@ final class ThumbnailPresenter {
         panel.isReleasedWhenClosed = false
         panel.becomesKeyOnlyIfNeeded = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        panel.contentView = FirstMouseHostingView(rootView: AnyView(ThumbnailView(model: model)))
-
-        entries.insert(Entry(id: id, panel: panel, model: model), at: 0)
-        for entry in entries.filter({ !$0.model.isPinned }).dropFirst(Self.maximum) { close(entry.id) }
-        if let origin = pinnedOrigins.removeValue(forKey: id) {
-            panel.setFrame(CGRect(origin: origin, size: Self.size), display: true)
-        }
-        screen = NSScreen.underPointer
-        layout()
-        panel.orderFrontRegardless()
+        let hosting = FirstMouseHostingView(rootView: AnyView(content))
+        // The presenter decides the size.
+        hosting.sizingOptions = []
+        panel.contentView = hosting
+        return panel
     }
 
-    func closeAll() {
-        entries.forEach { $0.panel.orderOut(nil) }
-        entries = []
-    }
-
-    func closePinned() {
-        for entry in entries where entry.model.isPinned { close(entry.id) }
-    }
-
-    private func rememberPin(_ id: UUID) {
-        guard let entry = entries.first(where: { $0.id == id }), entry.model.isPinned else { return }
-        pinnedOrigins[id] = entry.panel.frame.origin
-    }
-
-    func close(_ id: UUID) {
-        guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
-        entries.remove(at: index).panel.orderOut(nil)
-        layout()
-    }
+    // MARK: - Layout
 
     /// Watches the pointer only while there are thumbnails. Needs no Accessibility permission.
     private func updateMonitors() {
@@ -107,34 +165,128 @@ final class ThumbnailPresenter {
         layout()
     }
 
-    /// The most recent one is at the bottom.
     private func layout() {
-        guard let screen else { return }
+        let listed = entries.map(\.model).filter { !$0.isPinned }
+        guard let screen, !entries.isEmpty else {
+            list.models = []
+            return listPanel.orderOut(nil)
+        }
         let area = screen.visibleFrame
-        for entry in entries where entry.model.isPinned {
-            let frame = entry.panel.frame
+        for panel in entries.compactMap(\.panel) {
+            let frame = panel.frame
             let center = CGPoint(x: frame.midX, y: frame.midY)
             guard let current = NSScreen.screens.first(where: { $0.frame.contains(center) }),
                   current.displayID != screen.displayID
             else { continue }
-            entry.panel.setFrame(Geometry.move(frame, from: current.visibleFrame, to: area), display: true)
+            panel.setFrame(Geometry.move(frame, from: current.visibleFrame, to: area), display: true)
         }
-        let stacked = entries.filter { !$0.model.isPinned }
-        let origins = Geometry.stack(
-            stacked.count, size: Self.size, in: area, margin: Self.margin, spacing: Self.spacing,
-            avoiding: entries.filter(\.model.isPinned).map(\.panel.frame)
+
+        list.models = listed
+        guard !listed.isEmpty else { return listPanel.orderOut(nil) }
+        let size = list.contentSize
+        let column = Geometry.column(
+            size, in: area, margin: Self.margin, spacing: ThumbnailList.spacing,
+            avoiding: entries.compactMap(\.panel?.frame)
         )
-        for (entry, origin) in zip(stacked, origins) {
-            entry.panel.setFrame(CGRect(origin: origin, size: Self.size), display: true)
+        list.isScrollable = column.height < size.height
+        listPanel.setFrame(column.insetBy(dx: -ThumbnailList.inset, dy: -ThumbnailList.inset), display: true)
+        listPanel.orderFrontRegardless()
+    }
+}
+
+/// Thumbnails that aren't pinned.
+@Observable
+final class ThumbnailList {
+    static let spacing: CGFloat = 12
+    /// Room around the cards for their shadows.
+    static let inset: CGFloat = 16
+
+    /// Newest first.
+    var models: [ThumbnailModel] = []
+    /// There are more than fit on the screen.
+    var isScrollable = false
+    /// Changes on every request, even for the same thumbnail.
+    private(set) var revealed: Reveal?
+    @ObservationIgnored var onCloseAll: (() -> Void)?
+
+    struct Reveal: Equatable {
+        let id: UUID
+        let request = UUID()
+    }
+
+    func reveal(_ id: UUID) { revealed = Reveal(id: id) }
+
+    var contentSize: CGSize {
+        CGSize(
+            width: models.first?.size.width ?? 0,
+            height: models.map(\.size.height).reduce(0, +) + Self.spacing * CGFloat(max(models.count - 1, 0))
+        )
+    }
+}
+
+struct ThumbnailListView: View {
+    let list: ThumbnailList
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            if list.isScrollable {
+                Button("Close All", systemImage: "xmark") { list.onCloseAll?() }
+                    .controlSize(.small)
+                    .buttonBorderShape(.capsule)
+                    .modifier(FloatingButtonStyle(shape: AnyShape(.capsule)))
+                    .padding([.top, .trailing], ThumbnailList.inset)
+            }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: ThumbnailList.spacing) {
+                        ForEach(list.models, id: \.capture.document.id) { model in
+                            card(model)
+                        }
+                    }
+                    .padding(ThumbnailList.inset)
+                }
+                .scrollIndicators(.never)
+                .scrollBounceBehavior(.basedOnSize)
+                .onChange(of: list.revealed) { _, revealed in
+                    if let revealed { proxy.scrollTo(revealed.id, anchor: .center) }
+                }
+            }
         }
+    }
+
+    private func card(_ model: ThumbnailModel) -> some View {
+        let height = model.size.height
+        return ThumbnailView(model: model)
+            .shadow(color: .black.opacity(0.2), radius: 6, y: 2)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.frameInList = $0 }
+            // Cards leaving through the bottom pile up behind the ones above, as in Notification Center.
+            .scrollTransition(.interactive, axis: .vertical) { content, phase in
+                content
+                    .scaleEffect(1 - 0.12 * abs(phase.value))
+                    .offset(y: -max(phase.value, 0) * height * 0.8)
+                    // The top has nothing to hide behind, so it fades sooner.
+                    .opacity(1 - (phase.value < 0 ? -2.5 : 1) * phase.value)
+            }
+            .zIndex(-Double(list.models.firstIndex { $0 === model } ?? 0))
     }
 }
 
 @Observable
 final class ThumbnailModel {
+    static let padding: CGFloat = 12
+    static let spacing: CGFloat = 10
+    static let buttonHeight: CGFloat = 24
+    private static let imageWidth: CGFloat = 264
+
     let capture: StoredCapture
+    /// Only as large as the card needs: many can be on screen at once.
     let image: CGImage
     let file: URL?
+    /// Follows the shape of the capture, so the image reaches both sides of the card.
+    /// Tall captures are shown whole, with room around them; extremely long ones show only their start.
+    let imageSize: CGSize
+    /// Set by the list, with a top-left origin.
+    @ObservationIgnored var frameInList = CGRect.zero
     private(set) var status: String?
     /// Stays on screen, even after copying or saving, until the user closes it.
     private(set) var isPinned: Bool
@@ -150,13 +302,43 @@ final class ThumbnailModel {
         onClose: @escaping () -> Void
     ) {
         self.capture = capture
+        let image = Self.reduced(image)
         self.image = image
+        let height = Self.imageWidth * CGFloat(image.height) / CGFloat(image.width)
+        imageSize = CGSize(width: Self.imageWidth, height: min(max(height.rounded(), 110), 176))
         self.data = data
         self.file = file
         self.onEdit = onEdit
         self.isPinned = isPinned
         self.onPinChange = onPinChange
         self.onClose = onClose
+    }
+
+    private static func reduced(_ image: CGImage) -> CGImage {
+        // A scrolling capture would be too thin to recognize.
+        let isTall = image.height > image.width * 3, isWide = image.width > image.height * 6
+        let start = CGRect(
+            x: 0, y: 0, width: isWide ? image.height * 12 / 5 : image.width, height: isTall ? image.width * 2 / 3 : image.height
+        )
+        let image = isTall || isWide ? image.cropping(to: start) ?? image : image
+        // Twice the size in points, for Retina displays.
+        let size = Geometry.fit(CGSize(width: image.width, height: image.height), within: CGSize(width: 528, height: 352))
+        let width = max(Int(size.width.rounded()), 1), height = max(Int(size.height.rounded()), 1)
+        guard width < image.width, let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return image }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return context.makeImage() ?? image
+    }
+
+    var size: CGSize {
+        CGSize(
+            width: imageSize.width + 2 * Self.padding,
+            height: imageSize.height + Self.spacing + Self.buttonHeight + 2 * Self.padding
+        )
     }
 
     var sourceName: String {
@@ -207,12 +389,13 @@ struct ThumbnailView: View {
     let model: ThumbnailModel
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: ThumbnailModel.spacing) {
             Image(decorative: model.image, scale: 1)
                 .resizable()
                 .scaledToFit()
+                .frame(width: model.imageSize.width, height: model.imageSize.height)
+                .background(.quaternary)
                 .clipShape(.rect(cornerRadius: 6))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(.rect)
                 .onDrag { model.file.flatMap(NSItemProvider.init(contentsOf:)) ?? NSItemProvider() }
                 .help("Drag to another app")
@@ -220,14 +403,14 @@ struct ThumbnailView: View {
 
             if let status = model.status {
                 Label(status, systemImage: "checkmark.circle.fill")
-                    .frame(height: 24)
+                    .frame(height: ThumbnailModel.buttonHeight)
             } else {
                 HStack {
                     Button("Edit", systemImage: "pencil.tip.crop.circle") { model.edit() }
                     Button("Copy", systemImage: "doc.on.doc", action: model.copy)
                     Button("Save", systemImage: "square.and.arrow.down", action: model.save)
                 }
-                .frame(height: 24)
+                .frame(height: ThumbnailModel.buttonHeight)
             }
         }
         .overlay(alignment: .topLeading) {
@@ -254,8 +437,8 @@ struct ThumbnailView: View {
                 .help("Close")
         }
         .controlSize(.small)
-        .padding(12)
-        .frame(width: ThumbnailPresenter.size.width, height: ThumbnailPresenter.size.height)
+        .padding(ThumbnailModel.padding)
+        .frame(width: model.size.width, height: model.size.height)
         .overlay(alignment: .top) {
             if model.isPinned {
                 Capsule().fill(.tertiary).frame(width: 36, height: 4).padding(.top, 4).allowsHitTesting(false)
@@ -291,11 +474,13 @@ struct SystemPanelBackground: ViewModifier {
 
 /// Glass button that stays legible over any image.
 struct FloatingButtonStyle: ViewModifier {
+    var shape = AnyShape(.circle)
+
     func body(content: Content) -> some View {
         if #available(macOS 26, *) {
             content.buttonStyle(.glass)
         } else {
-            content.buttonStyle(.bordered).background(.regularMaterial, in: .circle)
+            content.buttonStyle(.bordered).background(.regularMaterial, in: shape)
         }
     }
 }
@@ -304,4 +489,12 @@ struct FloatingButtonStyle: ViewModifier {
 /// Not generic: a generic one crashes the Swift 6.3 optimizer (Xcode 26).
 final class FirstMouseHostingView: NSHostingView<AnyView> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    /// Inside a scroll view, SwiftUI uses views of its own that ignore the first click.
+    /// It handles clicks just the same when they arrive here.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard let view = super.hitTest(point) else { return nil }
+        guard NSApp.currentEvent?.type == .leftMouseDown, !view.acceptsFirstMouse(for: nil) else { return view }
+        return self
+    }
 }

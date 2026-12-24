@@ -31,11 +31,20 @@
 | ⇧⌘3 | Capture the screen the pointer is on |
 | ⇧⌘4 | Capture an area |
 | ⇧⌘5 | Capture a window |
+| ⌥⇧⌘3 | Capture with scrolling |
+| ⌥⇧⌘4 | Capture the previous area again |
+| ⌥⇧⌘5 | Capture with options |
 | ⇧⌘2 | Copy the text in an area |
 
 You can change them in **Settings… › Shortcuts**, from the menu bar menu.
 
-While selecting, **Space** switches between area and window, and **Esc** cancels.
+While selecting, **Space** switches between area and window, and **Esc** cancels. To capture the highlighted window, click it or press **Return**.
+
+**Capture with options** opens an area you can move and resize before capturing, with its exact size in pixels, locked proportions (such as 16:9) and a timer of 3, 5 or 10 seconds. It remembers your last area.
+
+**Capture with scrolling** turns a long page, conversation or table into a single image. Choose the area, scroll down or to the right at your own pace, and click **Done** or press **⌥⇧⌘3** again. Fixed headers and footers appear only once. If you scroll too fast, CommandSnap asks you to go back a little. Leave the scroll bar out of the area, since it moves along with the content.
+
+In **Settings › Capture**, you can show a crosshair and a magnifier while choosing an area, or freeze the screen to capture something that is moving. The arrow keys move the pointer one point at a time, or ten with **Shift**.
 
 The default capture shortcuts are the same as those of the built-in macOS screenshots, which take priority. To use them in CommandSnap, open **System Settings › Keyboard › Keyboard Shortcuts… › Screenshots** and turn off the macOS ones.
 
@@ -52,6 +61,8 @@ The default capture shortcuts are the same as those of the built-in macOS screen
 - Hold **Shift** while drawing for squares, circles and 45° angles.
 - In text, **Return** finishes and **Shift-Return** inserts a line break. Double-click with Select to edit it again.
 - Arrows come in four styles: straight, double, curved and tapered. Drag the middle handle of a curved arrow to bend it.
+- To add another image, paste it with **⌘V**, drag it into the editor or press **⇧⌘I**. Drag a corner to resize it. Blur drawn over an added image hides it too.
+- Right-click an item to move it up or down a layer. **Layers** lists them all, even the ones hidden behind others.
 - Zoom with the controls in the bottom bar, by pinching, or with **⌘ + scroll**. **⌘0** shows the actual size and **⌘9** fits the window.
 - **⌘C** copies, **⌘S** saves and **⌘Z** undoes. **Done** (**⌘Return**) closes the editor and brings back the thumbnail with your edits.
 

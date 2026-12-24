@@ -7,6 +7,17 @@ struct CapturedImage {
     let scale: Double
     /// Region in global Core Graphics coordinates.
     let region: CGRect
+
+    /// Part of a display that was already captured. `region` uses global Core Graphics coordinates.
+    func cropped(to region: CGRect) throws -> CapturedImage {
+        let target = Geometry.alignToPixels(region.intersection(self.region), scale: scale)
+        let pixels = CGRect(
+            x: (target.minX - self.region.minX) * scale, y: (target.minY - self.region.minY) * scale,
+            width: target.width * scale, height: target.height * scale
+        ).integral
+        guard !target.isNull, let part = image.cropping(to: pixels) else { throw CaptureError.emptyRegion }
+        return CapturedImage(image: part, scale: scale, region: target)
+    }
 }
 
 enum CaptureError: LocalizedError {
@@ -22,9 +33,36 @@ enum CaptureError: LocalizedError {
 }
 
 enum ScreenCapturer {
+    /// Part of a display, ready to be captured as many times as needed.
+    struct Area {
+        fileprivate let filter: SCContentFilter
+        fileprivate let configuration: SCStreamConfiguration
+        let scale: CGFloat
+        /// In global Core Graphics coordinates.
+        let region: CGRect
+
+        func capture() async throws -> CGImage {
+            try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
+        }
+    }
+
     /// Captures a whole display or part of it. `region` uses global Core Graphics coordinates.
     static func captureDisplay(_ displayID: CGDirectDisplayID, region: CGRect? = nil) async throws -> CapturedImage {
-        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        let area = try await prepare(displayID, region: region)
+        return CapturedImage(image: try await area.capture(), scale: Double(area.scale), region: area.region)
+    }
+
+    /// - Parameter panels: panels just shown, which must be left out of the captures.
+    static func prepare(
+        _ displayID: CGDirectDisplayID, region: CGRect? = nil, leavingOut panels: [NSPanel] = []
+    ) async throws -> Area {
+        var content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        // Only listed windows can be left out, and new ones take a moment to be listed.
+        let numbers = Set(panels.map { CGWindowID($0.windowNumber) })
+        for _ in 0..<40 where !numbers.isSubset(of: content.windows.map(\.windowID)) {
+            try await Task.sleep(for: .milliseconds(25))
+            content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        }
         guard let display = content.displays.first(where: { $0.displayID == displayID }) else {
             throw CaptureError.displayNotFound
         }
@@ -42,8 +80,18 @@ enum ScreenCapturer {
 
         let configuration = makeConfiguration(size: target.size, scale: scale)
         configuration.sourceRect = target.offsetBy(dx: -bounds.minX, dy: -bounds.minY)
-        let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
-        return CapturedImage(image: image, scale: Double(scale), region: target)
+        return Area(filter: filter, configuration: configuration, scale: scale, region: target)
+    }
+
+    /// Every display at this moment. Skips the ones that can't be captured.
+    static func captureAllDisplays() async -> [CGDirectDisplayID: CapturedImage] {
+        let displays = NSScreen.screens.compactMap(\.displayID)
+        return await withTaskGroup(of: (CGDirectDisplayID, CapturedImage?).self) { group in
+            for id in displays { group.addTask { (id, try? await captureDisplay(id)) } }
+            var result: [CGDirectDisplayID: CapturedImage] = [:]
+            for await (id, image) in group { result[id] = image }
+            return result
+        }
     }
 
     /// Captures only the window, even if another one covers it, with transparent corners and no shadow.

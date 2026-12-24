@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 public struct StoredCapture: Sendable, Equatable {
@@ -70,6 +71,42 @@ public actor CaptureStore {
         let url = folder.appendingPathComponent(capture.document.imageFileName)
         try imageData.write(to: url, options: .atomic)
         return url
+    }
+
+    // MARK: - Added images
+
+    private static func images(in folder: URL) -> URL { folder.appendingPathComponent("Images", isDirectory: true) }
+
+    /// Keeps a copy of an added image, so the capture doesn't depend on the original file. Returns its name.
+    public nonisolated func addImage(_ data: Data, to folder: URL) throws -> String {
+        let images = Self.images(in: folder)
+        if !FileManager.default.fileExists(atPath: images.path) {
+            // Fails if the capture was deleted, instead of recreating its folder.
+            try FileManager.default.createDirectory(at: images, withIntermediateDirectories: false)
+        }
+        let name = UUID().uuidString
+        try data.write(to: images.appendingPathComponent(name), options: .atomic)
+        return name
+    }
+
+    /// Added images of a document, by name. Skips the ones that can't be read.
+    public nonisolated func images(for document: CaptureDocument, in folder: URL) -> [String: CGImage] {
+        var result: [String: CGImage] = [:]
+        for name in Set(document.annotations.compactMap(\.imageName)) where UUID(uuidString: name) != nil {
+            let url = Self.images(in: folder).appendingPathComponent(name)
+            result[name] = (try? Data(contentsOf: url)).flatMap(ImageExport.decode)
+        }
+        return result
+    }
+
+    /// Deletes added images the document no longer uses.
+    public nonisolated func removeUnusedImages(for document: CaptureDocument, in folder: URL) {
+        let used = Set(document.annotations.compactMap(\.imageName))
+        let images = Self.images(in: folder)
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: images.path)) ?? []
+        where UUID(uuidString: name) != nil && !used.contains(name) {
+            try? FileManager.default.removeItem(at: images.appendingPathComponent(name))
+        }
     }
 
     /// Current version of the document on disk, or the given capture if it can't be read.

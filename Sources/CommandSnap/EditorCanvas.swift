@@ -27,19 +27,54 @@ final class CanvasScrollView: NSScrollView {
         hasHorizontalScroller = true
         autohidesScrollers = true
         allowsMagnification = true
-        minMagnification = 0.05
+        minMagnification = 0.01
         maxMagnification = 8
         backgroundColor = .underPageBackgroundColor
         canvas.onResize = { [weak self] in self?.zoomToFit() }
         model.performZoom = { [weak self] in self?.perform($0) }
+        registerForDraggedTypes(ImageInput.pasteboardTypes)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    // MARK: - Dropping images
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        ImageInput.isAvailable(in: sender.draggingPasteboard) ? .copy : []
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { draggingEntered(sender) }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let inputs = ImageInput.read(from: sender.draggingPasteboard)
+        guard !inputs.isEmpty else { return false }
+        model.addImages(inputs, at: canvas.convert(sender.draggingLocation, from: nil))
+        NSApp.activate()
+        window?.makeKeyAndOrderFront(nil)
+        return true
+    }
+
+    // MARK: - Zoom
+
     override func layout() {
         super.layout()
-        if isFitting, bounds.size != fittedSize { zoomToFit() }
+        guard isFitting, bounds.size != fittedSize else { return }
+        if fittedSize == .zero, showStart() { return }
+        zoomToFit()
+    }
+
+    /// A scrolling capture would be too small to read as a whole, so it opens at its start.
+    private func showStart() -> Bool {
+        let size = canvas.frame.size, available = bounds.size, margin: CGFloat = 32
+        guard max(size.width, size.height) > min(size.width, size.height) * 3,
+              available.width > margin, available.height > margin
+        else { return false }
+        let fit = size.height > size.width ? (available.width - margin) / size.width : (available.height - margin) / size.height
+        guard size.width * fit > available.width || size.height * fit > available.height else { return false }
+        zoom(to: min(1, fit))
+        canvas.scroll(canvas.bounds.origin)
+        return true
     }
 
     override func reflectScrolledClipView(_ clipView: NSClipView) {
@@ -188,12 +223,12 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
-        var annotations = model.document.annotations
-        if case .draw(let item) = gesture { annotations.append(item) }
+        var document = model.document
+        if case .draw(let item) = gesture { document.annotations.append(item) }
         context.saveGState()
         context.clip(to: bounds)
         AnnotationRenderer.draw(
-            annotations, base: model.base, scale: model.scale, in: context, hidden: editedText?.id
+            document, base: model.base, images: model.images, in: context, hidden: editedText?.id
         )
         context.restoreGState()
 
@@ -266,7 +301,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             gesture = .resize(selection, handle)
             return
         }
-        let hit = Annotation.hitTest(model.document.annotations, at: point, tolerance: tolerance)
+        let hit = Annotation.hitTest(model.document.layers, at: point, tolerance: tolerance)
         // Existing text and numbers can be moved while their own tool is active.
         let grabs = model.tool == .select
             || (model.tool == .text && hit?.kind == .text) || (model.tool == .step && hit?.kind == .step)
@@ -282,7 +317,8 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         guard let kind = model.tool.annotationKind else { return }
         let new = Annotation(
             kind: kind, start: Point(point), end: Point(point), colorHex: model.colorHex,
-            lineWidth: model.lineWidth, arrowStyle: kind == .arrow ? model.arrowStyle : nil
+            lineWidth: model.lineWidth, arrowStyle: kind == .arrow ? model.arrowStyle : nil,
+            cornerStyle: kind == .rectangle ? model.cornerStyle : nil
         )
         switch kind {
         case .text: editText(new)
@@ -338,6 +374,15 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         case .resize: model.endGesture(name: String(localized: "Resize"))
         default: break
         }
+    }
+
+    /// Selects what is under the pointer and offers to rearrange it.
+    override func menu(for event: NSEvent) -> NSMenu? {
+        guard model.tool != .crop, model.tool != .selectText else { return nil }
+        finishText()
+        let point = convert(event.locationInWindow, from: nil)
+        model.select(Annotation.hitTest(model.document.layers, at: point, tolerance: tolerance))
+        return LayerMenu.make(for: model)
     }
 
     private func beginCrop(at point: CGPoint) {

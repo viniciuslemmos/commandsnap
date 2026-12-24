@@ -12,6 +12,17 @@ public enum ImageExport {
         CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
     }
 
+    /// Decodes an image from any source, upright and no larger than the editor needs.
+    public static func decode(_ data: Data) -> CGImage? {
+        CGImageSourceCreateWithData(data as CFData, nil).flatMap {
+            CGImageSourceCreateThumbnailAtIndex($0, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 4096,
+            ] as CFDictionary)
+        }
+    }
+
     /// Encodes a PNG with the right DPI, so Retina captures paste at their actual size.
     public static func png(from image: CGImage, scale: Double) throws -> Data {
         let data = NSMutableData()

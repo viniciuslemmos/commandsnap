@@ -31,11 +31,20 @@
 | ⇧⌘3 | Capturar a tela onde está o ponteiro |
 | ⇧⌘4 | Capturar uma área |
 | ⇧⌘5 | Capturar uma janela |
+| ⌥⇧⌘3 | Capturar com rolagem |
+| ⌥⇧⌘4 | Capturar de novo a área anterior |
+| ⌥⇧⌘5 | Capturar com opções |
 | ⇧⌘2 | Copiar o texto de uma área |
 
 Você pode trocá-los em **Ajustes… › Atalhos**, no menu da barra de menus.
 
-Durante a seleção, **Espaço** alterna entre área e janela, e **Esc** cancela.
+Durante a seleção, **Espaço** alterna entre área e janela, e **Esc** cancela. Para capturar a janela destacada, clique nela ou pressione **Return**.
+
+**Capturar com opções** abre uma área que você pode mover e redimensionar antes de capturar, com o tamanho exato em pixels, proporção travada (como 16:9) e temporizador de 3, 5 ou 10 segundos. Ela lembra a sua última área.
+
+**Capturar com rolagem** transforma uma página, conversa ou tabela longa em uma única imagem. Escolha a área, role para baixo ou para a direita no seu ritmo e clique em **Concluído** ou pressione **⌥⇧⌘3** de novo. Cabeçalhos e rodapés fixos aparecem só uma vez. Se você rolar rápido demais, o CommandSnap pede para voltar um pouco. Deixe a barra de rolagem fora da área, porque ela se move junto com o conteúdo.
+
+Em **Ajustes › Captura**, você pode mostrar uma mira e uma lupa ao escolher a área, ou congelar a tela para capturar algo em movimento. As setas do teclado movem o ponteiro um ponto por vez, ou dez com **Shift**.
 
 Os atalhos padrão de captura são os mesmos da captura nativa do macOS, que tem prioridade. Para usá-los no CommandSnap, abra **Ajustes do Sistema › Teclado › Atalhos de Teclado… › Capturas de Tela** e desative os do macOS.
 
@@ -52,6 +61,8 @@ Os atalhos padrão de captura são os mesmos da captura nativa do macOS, que tem
 - **Shift** ao desenhar mantém quadrados, círculos e ângulos de 45°.
 - No texto, **Return** conclui e **Shift + Return** quebra a linha. Dois cliques com Selecionar editam de novo.
 - As setas têm quatro estilos: reta, dupla, curva e afunilada. Arraste a alça do meio da seta curva para dobrá-la.
+- Para adicionar outra imagem, cole com **⌘V**, arraste para o editor ou pressione **⇧⌘I**. Arraste um canto para redimensionar. O desfoque feito por cima de uma imagem adicionada também a esconde.
+- Clique com o botão direito em um item para subir ou descer a camada dele. **Camadas** lista todos, até os que estão escondidos atrás de outros.
 - Dê zoom pelos controles da barra inferior, com o gesto de pinça ou com **⌘ + rolagem**. **⌘0** mostra o tamanho real e **⌘9** ajusta à janela.
 - **⌘C** copia, **⌘S** salva e **⌘Z** desfaz. **Concluído** (**⌘Return**) fecha o editor e traz de volta a miniatura com as edições.
 

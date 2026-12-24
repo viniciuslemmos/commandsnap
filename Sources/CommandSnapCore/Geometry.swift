@@ -42,25 +42,34 @@ public enum Geometry {
         )
     }
 
-    /// Origins for `count` items stacked upwards from the bottom-left corner, skipping `obstacles`.
-    /// Continues in a new column when one is full.
-    public static func stack(
-        _ count: Int, size: CGSize, in area: CGRect, margin: CGFloat, spacing: CGFloat, avoiding obstacles: [CGRect]
-    ) -> [CGPoint] {
-        var origins: [CGPoint] = []
-        var next = CGPoint(x: area.minX + margin, y: area.minY + margin)
-        while origins.count < count {
-            let frame = CGRect(origin: next, size: size)
-            if frame.maxY > area.maxY, next.y > area.minY + margin, frame.maxX + spacing + size.width <= area.maxX {
-                next = CGPoint(x: next.x + size.width + spacing, y: area.minY + margin)
-            } else if let obstacle = obstacles.first(where: { $0.intersects(frame) }) {
-                next.y = obstacle.maxY + spacing
-            } else {
-                origins.append(next)
-                next.y += size.height + spacing
-            }
+    /// Place for a column of the given size at the bottom-left corner, above or below any `obstacles`.
+    /// Shorter than requested when there isn't enough room; moves to the right when most of the height is taken.
+    public static func column(
+        _ size: CGSize, in area: CGRect, margin: CGFloat, spacing: CGFloat, avoiding obstacles: [CGRect]
+    ) -> CGRect {
+        let bounds = area.insetBy(dx: margin, dy: margin)
+        let height = min(size.height, bounds.height)
+        func frame(x: CGFloat, y: CGFloat, height: CGFloat) -> CGRect {
+            CGRect(x: x, y: y, width: size.width, height: height)
         }
-        return origins
+        var x = bounds.minX
+        repeat {
+            let strip = frame(x: x, y: bounds.minY, height: bounds.height)
+            var tallest = frame(x: x, y: bounds.minY, height: 0), y = bounds.minY
+            for obstacle in obstacles.filter(strip.intersects).sorted(by: { $0.minY < $1.minY }) {
+                let free = obstacle.minY - spacing - y
+                if free >= height { return frame(x: x, y: y, height: height) }
+                if free > tallest.height { tallest = frame(x: x, y: y, height: free) }
+                y = max(y, obstacle.maxY + spacing)
+            }
+            let free = bounds.maxY - y
+            if free >= height { return frame(x: x, y: y, height: height) }
+            if free > tallest.height { tallest = frame(x: x, y: y, height: free) }
+            if tallest.height >= bounds.height / 2 { return tallest }
+            x += size.width + spacing
+        } while x + size.width <= bounds.maxX
+        // No room anywhere: better to cover something than to disappear.
+        return frame(x: bounds.minX, y: bounds.minY, height: height)
     }
 
     /// Snaps to physical pixels, avoiding blurry edges on Retina displays.

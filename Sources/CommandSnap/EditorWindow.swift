@@ -49,7 +49,7 @@ final class EditorPresenter {
     func closeAll() { controllers.values.forEach { $0.close() } }
 }
 
-final class EditorWindowController: NSWindowController, NSWindowDelegate {
+final class EditorWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
     private let model: EditorModel
     private let onClose: () -> Void
 
@@ -70,7 +70,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         let area = (NSScreen.underPointer ?? NSScreen.main)?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1200, height: 800)
         let image = model.visibleRect.size
         let size = CGSize(
-            width: min(max(image.width + 80, 1060), area.width * 0.9),
+            width: min(max(image.width + 80, 1100), area.width * 0.9),
             height: min(max(image.height + 140, 520), area.height * 0.9)
         )
         window.setFrame(
@@ -99,9 +99,16 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 
     @objc func saveDocument(_ sender: Any?) { model.save() }
 
+    /// Text being edited handles its own pasting.
+    @objc func paste(_ sender: Any?) { model.addImages(ImageInput.read(from: .general)) }
+    @objc func addImage(_ sender: Any?) { model.chooseImages(for: window) }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        item.action != #selector(paste(_:)) || ImageInput.isAvailable(in: .general)
+    }
+
     func windowWillClose(_ notification: Notification) {
-        model.commitPendingText?()
-        if model.tool == .crop { model.applyCropDraft() }
+        model.close()
         onClose()
     }
 }
@@ -116,7 +123,7 @@ struct EditorView: View {
             bottomBar
         }
         // Narrower than this, toolbar items move to the overflow menu in some languages.
-        .frame(minWidth: 1020, minHeight: 420)
+        .frame(minWidth: 1060, minHeight: 420)
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Picker("Tool", selection: Binding(get: { model.tool }, set: { model.choose($0) })) {
@@ -133,6 +140,8 @@ struct EditorView: View {
                 ColorPicker("Color", selection: color, supportsOpacity: false)
                     .labelsHidden()
                     .help("Color")
+                Button("Add Image…", systemImage: "photo.badge.plus") { model.chooseImages(for: NSApp.keyWindow) }
+                    .help("Add Image… (⇧⌘I)")
             }
             // Liquid Glass draws each group on its own surface.
             if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
@@ -219,16 +228,7 @@ struct EditorView: View {
 
     private var styleControls: some View {
         HStack(spacing: 8) {
-            Image(systemName: model.styledKind == .text ? "textformat.size" : "lineweight")
-                .foregroundStyle(.secondary)
-            Slider(value: Binding(get: { model.lineWidth }, set: { model.setLineWidth($0.rounded()) }), in: 1...30) {
-                Text("Thickness")
-            }
-            .labelsHidden()
-            .frame(width: 130)
-            Text(verbatim: "\(Int(model.lineWidth)) pt")
-                .monospacedDigit()
-                .frame(width: 38, alignment: .leading)
+            if model.styledKind != .image { thickness }
             if model.styledKind == .arrow {
                 Picker("Arrow Style", selection: Binding(get: { model.arrowStyle }, set: { model.setArrowStyle($0) })) {
                     ForEach(Annotation.ArrowStyle.allCases, id: \.self) { style in
@@ -242,9 +242,37 @@ struct EditorView: View {
                 .labelsHidden()
                 .fixedSize()
             }
+            if model.styledKind == .rectangle || model.styledKind == .image {
+                Picker("Corner Style", selection: Binding(get: { model.cornerStyle }, set: { model.setCornerStyle($0) })) {
+                    ForEach(Annotation.CornerStyle.allCases, id: \.self) { style in
+                        Image(nsImage: style.icon)
+                            .accessibilityLabel(style.title)
+                            .help(style.title)
+                            .tag(style)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+            }
         }
-        // Blur has no lines, so there is nothing to adjust.
-        .disabled(model.styledKind == .blur)
+    }
+
+    private var thickness: some View {
+        HStack(spacing: 8) {
+            Image(systemName: model.styledKind == .text ? "textformat.size" : "lineweight")
+                .foregroundStyle(.secondary)
+            Slider(value: Binding(get: { model.lineWidth }, set: { model.setLineWidth($0.rounded()) }), in: 1...30) {
+                Text("Thickness")
+            }
+            .labelsHidden()
+            .frame(width: 130)
+            Text(verbatim: "\(Int(model.lineWidth)) pt")
+                .monospacedDigit()
+                .frame(width: 38, alignment: .leading)
+        }
+        // Blur has no lines, and without a selection there is nothing to adjust.
+        .disabled(model.styledKind == nil || model.styledKind == .blur)
         .help("Thickness of lines; also sets the size of text and numbering")
     }
 

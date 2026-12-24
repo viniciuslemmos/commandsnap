@@ -2,6 +2,37 @@ import AppKit
 import CommandSnapCore
 import Observation
 
+/// What the editor was last set to, so the next capture opens the same way.
+struct EditorStyle: Codable, Equatable {
+    static let defaultLineWidth = 5.0
+
+    var tool = EditorTool.arrow
+    var colorHex = "#FF3B30"
+    var arrowStyle = Annotation.ArrowStyle.straight
+    var cornerStyle = Annotation.CornerStyle.square
+    /// Optional so styles saved by earlier versions still open.
+    var imageCornerStyle: Annotation.CornerStyle?
+    /// Each kind has its own, since it also sets the size of text and numbering.
+    private var lineWidths: [String: Double] = [:]
+
+    subscript(lineWidth kind: Annotation.Kind) -> Double {
+        get { lineWidths[kind.rawValue] ?? Self.defaultLineWidth }
+        set { lineWidths[kind.rawValue] = newValue }
+    }
+}
+
+/// Area captured last, to repeat it.
+struct LastArea: Codable, Equatable {
+    /// In global Core Graphics coordinates.
+    var region: Rect
+    var displayID: CGDirectDisplayID
+
+    /// `nil` if the display was disconnected or rearranged.
+    var screen: NSScreen? {
+        NSScreen.screens.first { $0.displayID == displayID && CGDisplayBounds(displayID).contains(region.cgRect) }
+    }
+}
+
 /// User settings, stored in `UserDefaults`.
 @Observable
 final class Preferences {
@@ -15,6 +46,21 @@ final class Preferences {
     var saveFolder: URL {
         didSet { defaults.set(saveFolder == Self.defaultSaveFolder ? nil : saveFolder.path, forKey: Key.saveFolder) }
     }
+    @ObservationIgnored var editorStyle: EditorStyle {
+        didSet { if editorStyle != oldValue { defaults.set(try? JSONEncoder().encode(editorStyle), forKey: Key.editorStyle) } }
+    }
+    /// While choosing an area.
+    var showsCrosshair: Bool { didSet { defaults.set(showsCrosshair, forKey: Key.showsCrosshair) } }
+    var showsMagnifier: Bool { didSet { defaults.set(showsMagnifier, forKey: Key.showsMagnifier) } }
+    var freezesScreen: Bool { didSet { defaults.set(freezesScreen, forKey: Key.freezesScreen) } }
+    @ObservationIgnored var lastArea: LastArea? {
+        didSet { defaults.set(lastArea.flatMap { try? JSONEncoder().encode($0) }, forKey: Key.lastArea) }
+    }
+    @ObservationIgnored var selectionRatio: AspectRatio {
+        didSet { defaults.set(selectionRatio.rawValue, forKey: Key.selectionRatio) }
+    }
+    /// In seconds.
+    @ObservationIgnored var captureDelay: Int { didSet { defaults.set(captureDelay, forKey: Key.captureDelay) } }
     var historyLimit: Int { didSet { defaults.set(historyLimit, forKey: Key.historyLimit) } }
 
     @ObservationIgnored var onShortcutsChange: (() -> Void)?
@@ -23,6 +69,13 @@ final class Preferences {
     private enum Key {
         static let saveFolder = "saveFolder"
         static let historyLimit = "historyLimit"
+        static let showsCrosshair = "showsCrosshair"
+        static let showsMagnifier = "showsMagnifier"
+        static let freezesScreen = "freezesScreen"
+        static let lastArea = "lastArea"
+        static let selectionRatio = "selectionRatio"
+        static let captureDelay = "captureDelay"
+        static let editorStyle = "editorStyle"
         static func shortcut(_ command: CaptureCommand) -> String { "shortcut.\(command.rawValue)" }
     }
 
@@ -30,6 +83,15 @@ final class Preferences {
         self.defaults = defaults
         saveFolder = defaults.string(forKey: Key.saveFolder)
             .map { URL(filePath: $0, directoryHint: .isDirectory) } ?? Self.defaultSaveFolder
+        showsCrosshair = defaults.bool(forKey: Key.showsCrosshair)
+        showsMagnifier = defaults.bool(forKey: Key.showsMagnifier)
+        freezesScreen = defaults.bool(forKey: Key.freezesScreen)
+        lastArea = defaults.data(forKey: Key.lastArea).flatMap { try? JSONDecoder().decode(LastArea.self, from: $0) }
+        selectionRatio = defaults.string(forKey: Key.selectionRatio).flatMap(AspectRatio.init) ?? .free
+        let delay = defaults.integer(forKey: Key.captureDelay)
+        captureDelay = CaptureOptions.delays.contains(delay) ? delay : 0
+        editorStyle = defaults.data(forKey: Key.editorStyle)
+            .flatMap { try? JSONDecoder().decode(EditorStyle.self, from: $0) } ?? EditorStyle()
         let limit = defaults.integer(forKey: Key.historyLimit)
         historyLimit = Self.historyLimits.contains(limit) ? limit : 100
         for command in CaptureCommand.allCases {

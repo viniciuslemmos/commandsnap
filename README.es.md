@@ -31,11 +31,20 @@
 | ⇧⌘3 | Capturar la pantalla donde está el puntero |
 | ⇧⌘4 | Capturar un área |
 | ⇧⌘5 | Capturar una ventana |
+| ⌥⇧⌘3 | Capturar con desplazamiento |
+| ⌥⇧⌘4 | Capturar de nuevo el área anterior |
+| ⌥⇧⌘5 | Capturar con opciones |
 | ⇧⌘2 | Copiar el texto de un área |
 
 Puedes cambiarlos en **Ajustes… › Atajos**, en el menú de la barra de menús.
 
-Durante la selección, **Espacio** alterna entre área y ventana, y **Esc** cancela.
+Durante la selección, **Espacio** alterna entre área y ventana, y **Esc** cancela. Para capturar la ventana resaltada, haz clic en ella o pulsa **Intro**.
+
+**Capturar con opciones** abre un área que puedes mover y redimensionar antes de capturar, con el tamaño exacto en píxeles, proporciones fijas (como 16:9) y un temporizador de 3, 5 o 10 segundos. Recuerda tu última área.
+
+**Capturar con desplazamiento** convierte una página, conversación o tabla larga en una sola imagen. Elige el área, desplázate hacia abajo o a la derecha a tu ritmo y haz clic en **Listo** o pulsa **⌥⇧⌘3** de nuevo. Los encabezados y pies fijos aparecen una sola vez. Si te desplazas demasiado rápido, CommandSnap te pide que retrocedas un poco. Deja la barra de desplazamiento fuera del área, porque se mueve con el contenido.
+
+En **Ajustes › Captura**, puedes mostrar un punto de mira y una lupa al elegir el área, o congelar la pantalla para capturar algo en movimiento. Las flechas del teclado mueven el puntero punto por punto, o de diez en diez con **Mayúsculas**.
 
 Los atajos predeterminados de captura son los mismos de las capturas nativas de macOS, que tienen prioridad. Para usarlos en CommandSnap, abre **Ajustes del Sistema › Teclado › Atajos de teclado… › Capturas de pantalla** y desactiva los de macOS.
 
@@ -52,6 +61,8 @@ Los atajos predeterminados de captura son los mismos de las capturas nativas de 
 - Mantén pulsada **Mayúsculas** al dibujar para obtener cuadrados, círculos y ángulos de 45°.
 - En el texto, **Intro** termina y **Mayúsculas + Intro** inserta un salto de línea. Haz doble clic con Seleccionar para volver a editarlo.
 - Las flechas tienen cuatro estilos: recta, doble, curva y afinada. Arrastra el control central de la flecha curva para doblarla.
+- Para añadir otra imagen, pégala con **⌘V**, arrástrala al editor o pulsa **⇧⌘I**. Arrastra una esquina para cambiar su tamaño. El desenfoque aplicado sobre una imagen añadida también la oculta.
+- Haz clic derecho en un elemento para subirlo o bajarlo de capa. **Capas** los muestra todos, incluso los que están ocultos detrás de otros.
 - Usa el zoom con los controles de la barra inferior, con el gesto de pellizcar o con **⌘ + desplazamiento**. **⌘0** muestra el tamaño real y **⌘9** ajusta a la ventana.
 - **⌘C** copia, **⌘S** guarda y **⌘Z** deshace. **Listo** (**⌘Intro**) cierra el editor y devuelve la miniatura con tus cambios.
 

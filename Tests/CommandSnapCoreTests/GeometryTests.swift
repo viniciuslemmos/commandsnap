@@ -15,20 +15,24 @@ import Testing
     #expect(Geometry.resize(rect, to: CGSize(width: 200, height: 100), around: CGPoint(x: 300, y: 300)) == CGRect(x: 200, y: 250, width: 200, height: 100))
 }
 
-@Test func stackingAvoidsObstaclesAndStartsNewColumns() {
-    func stack(_ count: Int, avoiding obstacles: [CGRect] = []) -> [CGPoint] {
-        Geometry.stack(
-            count, size: CGSize(width: 100, height: 50), in: CGRect(x: 0, y: 0, width: 400, height: 200),
+@Test func columnAvoidsObstaclesAndShrinksToFit() {
+    func column(_ height: CGFloat, avoiding obstacles: [CGRect] = []) -> CGRect {
+        Geometry.column(
+            CGSize(width: 100, height: height), in: CGRect(x: 0, y: 0, width: 400, height: 220),
             margin: 10, spacing: 5, avoiding: obstacles
         )
     }
-    #expect(stack(2) == [CGPoint(x: 10, y: 10), CGPoint(x: 10, y: 65)])
-    #expect(stack(4).last == CGPoint(x: 115, y: 10))
-    // The obstacle covers the first place, so the stack starts above it.
-    #expect(stack(1, avoiding: [CGRect(x: 20, y: 20, width: 100, height: 50)]) == [CGPoint(x: 10, y: 75)])
-    #expect(stack(1, avoiding: [CGRect(x: 300, y: 10, width: 100, height: 50)]) == [CGPoint(x: 10, y: 10)])
-    // Never gets stuck, even with no room left.
-    #expect(stack(20, avoiding: [CGRect(x: 0, y: 0, width: 400, height: 200)]).count == 20)
+    #expect(column(50) == CGRect(x: 10, y: 10, width: 100, height: 50))
+    #expect(column(900) == CGRect(x: 10, y: 10, width: 100, height: 200))
+    let bottom = CGRect(x: 20, y: 10, width: 100, height: 40)
+    #expect(column(50, avoiding: [bottom]) == CGRect(x: 10, y: 55, width: 100, height: 50))
+    #expect(column(900, avoiding: [bottom]) == CGRect(x: 10, y: 55, width: 100, height: 155))
+    #expect(column(50, avoiding: [CGRect(x: 20, y: 100, width: 100, height: 40)]).minY == 10)
+    #expect(column(50, avoiding: [CGRect(x: 300, y: 10, width: 100, height: 50)]).minY == 10)
+    // Too little room left in the first column.
+    #expect(column(900, avoiding: [CGRect(x: 0, y: 70, width: 100, height: 80)]).minX == 115)
+    // Never disappears, even with no room anywhere.
+    #expect(column(900, avoiding: [CGRect(x: 0, y: 0, width: 400, height: 220)]).height == 200)
 }
 
 @Test func movingKeepsTheDistanceFromTheNearestEdges() {

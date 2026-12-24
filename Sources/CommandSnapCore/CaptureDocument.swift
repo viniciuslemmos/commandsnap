@@ -29,7 +29,7 @@ public struct Point: Codable, Sendable, Equatable {
 }
 
 public enum CaptureKind: String, Codable, Sendable {
-    case area, window, screen
+    case area, window, screen, scrolling
 }
 
 /// App and window the capture came from.
@@ -76,11 +76,15 @@ public struct CaptureMetadata: Codable, Sendable, Equatable {
 /// Annotation stored separately from the image, so it stays editable.
 public struct Annotation: Codable, Sendable, Equatable, Identifiable {
     public enum Kind: String, Codable, Sendable {
-        case arrow, line, rectangle, ellipse, text, step, blur
+        case arrow, line, rectangle, ellipse, text, step, blur, image
     }
 
     public enum ArrowStyle: String, Codable, Sendable, CaseIterable {
         case straight, double, curved, tapered
+    }
+
+    public enum CornerStyle: String, Codable, Sendable, CaseIterable {
+        case square, rounded
     }
 
     public var id: UUID
@@ -97,6 +101,10 @@ public struct Annotation: Codable, Sendable, Equatable, Identifiable {
     public var arrowStyle: ArrowStyle?
     /// How far a curved arrow bends sideways, as a fraction of its length. Negative bends the other way.
     public var bend: Double?
+    /// Only used by rectangles and images. `nil` means square.
+    public var cornerStyle: CornerStyle?
+    /// File of an added image, inside the capture's folder.
+    public var imageName: String?
 
     public init(
         id: UUID = UUID(),
@@ -107,7 +115,9 @@ public struct Annotation: Codable, Sendable, Equatable, Identifiable {
         colorHex: String = "#FF3B30",
         lineWidth: Double = 4,
         arrowStyle: ArrowStyle? = nil,
-        bend: Double? = nil
+        bend: Double? = nil,
+        cornerStyle: CornerStyle? = nil,
+        imageName: String? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -118,6 +128,8 @@ public struct Annotation: Codable, Sendable, Equatable, Identifiable {
         self.lineWidth = lineWidth
         self.arrowStyle = arrowStyle
         self.bend = bend
+        self.cornerStyle = cornerStyle
+        self.imageName = imageName
     }
 }
 
@@ -129,7 +141,10 @@ public struct CaptureDocument: Codable, Sendable, Equatable, Identifiable {
     public var id: UUID
     public var imageFileName: String
     public var metadata: CaptureMetadata
+    /// In the order they were created, which is also the order of the numbering.
     public var annotations: [Annotation]
+    /// From bottom to top, once the user rearranges them. See `layers`.
+    public var layerOrder: [UUID]?
     /// Crop in points of the original image. `nil` shows the whole image.
     public var crop: Rect?
 

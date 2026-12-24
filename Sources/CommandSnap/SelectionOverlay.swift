@@ -14,10 +14,22 @@ final class SelectionOverlay {
     private(set) var mode: SelectionMode
     private(set) var windows: [WindowInfo] = []
     private(set) var highlighted: WindowInfo?
-    private var panels: [NSPanel] = []
+    /// What each display was showing. Kept on screen when frozen, and used by the magnifier.
+    private(set) var images: [CGDirectDisplayID: CapturedImage]
+    private let isFrozen: Bool
+    let showsCrosshair: Bool
+    let showsMagnifier: Bool
+    private var panels: [OverlayPanel] = []
     private var completion: ((Selection?) -> Void)?
 
-    init(mode: SelectionMode) { self.mode = mode }
+    /// - Parameter images: what each display was showing, if the screen is to be frozen.
+    init(mode: SelectionMode, images: [CGDirectDisplayID: CapturedImage] = [:], preferences: Preferences = .shared) {
+        self.mode = mode
+        self.images = images
+        isFrozen = !images.isEmpty
+        showsCrosshair = preferences.showsCrosshair
+        showsMagnifier = preferences.showsMagnifier
+    }
 
     /// Returns `nil` if the user cancels.
     func run() async -> Selection? {
@@ -25,6 +37,13 @@ final class SelectionOverlay {
         return await withCheckedContinuation { continuation in
             completion = { continuation.resume(returning: $0) }
             showPanels()
+            // The selection can start right away; the magnifier appears as soon as it has something to show.
+            if showsMagnifier, !isFrozen {
+                Task {
+                    images = await ScreenCapturer.captureAllDisplays()
+                    refresh()
+                }
+            }
         }
     }
 
@@ -53,33 +72,25 @@ final class SelectionOverlay {
         refresh()
     }
 
-    private func refresh() { panels.forEach { $0.contentView?.needsDisplay = true } }
+    /// Finishes with the window under the pointer, if any.
+    func chooseWindow() {
+        guard mode == .window else { return }
+        updateHighlight()
+        if let highlighted { finish(.window(highlighted)) }
+    }
+
+    private func refresh() { panels.forEach { $0.content?.needsDisplay = true } }
 
     private func showPanels() {
         let active = NSScreen.underPointer
         for screen in NSScreen.screens {
             guard let displayID = screen.displayID else { continue }
-            let panel = SelectionPanel(
-                contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel],
-                backing: .buffered, defer: false
+            let panel = OverlayPanel(
+                screen: screen, content: SelectionView(overlay: self, displayID: displayID),
+                image: isFrozen ? images[displayID]?.image : nil
             )
-            panel.level = .screenSaver
-            panel.isOpaque = false
-            panel.backgroundColor = .clear
-            panel.hasShadow = false
-            panel.hidesOnDeactivate = false
-            panel.isReleasedWhenClosed = false
-            panel.animationBehavior = .none
-            panel.ignoresMouseEvents = false
-            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-            let view = SelectionView(overlay: self, displayID: displayID)
-            panel.contentView = view
-            panel.setFrame(screen.frame, display: true)
             panel.orderFrontRegardless()
-            if screen == active {
-                panel.makeKey()
-                panel.makeFirstResponder(view)
-            }
+            if screen == active { panel.makeKey() }
             panels.append(panel)
         }
         guard !panels.isEmpty else { return finish(nil) }
@@ -88,15 +99,13 @@ final class SelectionOverlay {
     }
 }
 
-private final class SelectionPanel: NSPanel {
-    override var canBecomeKey: Bool { true }
-}
-
 final class SelectionView: NSView {
     private unowned let overlay: SelectionOverlay
     private let displayID: CGDirectDisplayID
     private var dragStart: CGPoint?
     private var selection: CGRect?
+    /// `nil` while the pointer is on another display.
+    private var pointer: CGPoint?
 
     init(overlay: SelectionOverlay, displayID: CGDirectDisplayID) {
         self.overlay = overlay
@@ -119,15 +128,46 @@ final class SelectionView: NSView {
 
     override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
 
+    override func mouseExited(with event: NSEvent) {
+        pointer = nil
+        needsDisplay = true
+    }
+
     override func mouseMoved(with event: NSEvent) {
         NSCursor.crosshair.set()
+        movePointer(to: clamped(event))
         overlay.updateHighlight()
     }
 
+    private func movePointer(to point: CGPoint) {
+        pointer = point
+        if overlay.showsCrosshair || overlay.showsMagnifier { needsDisplay = true }
+    }
+
+    /// Moves the pointer itself, for precise selections.
+    private func nudge(_ dx: CGFloat, _ dy: CGFloat, by step: CGFloat) {
+        guard let window, let screen = window.screen else { return }
+        let mouse = NSEvent.mouseLocation, area = screen.frame
+        let target = CGPoint(
+            x: min(max(mouse.x + dx * step, area.minX), area.maxX - 1), y: min(max(mouse.y + dy * step, area.minY + 1), area.maxY)
+        )
+        CGWarpMouseCursorPosition(CGPoint(x: target.x, y: NSScreen.primaryHeight - target.y))
+        // Otherwise the mouse stays still for a moment after a jump.
+        CGAssociateMouseAndMouseCursorPosition(1)
+        overlay.updateHighlight()
+        movePointer(to: convert(window.convertPoint(fromScreen: target), from: nil))
+    }
+
     override func keyDown(with event: NSEvent) {
+        let step: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
         switch event.keyCode {
         case 53: overlay.finish(nil) // Esc
         case 49 where dragStart == nil: overlay.toggleMode() // Space
+        case 36, 76: overlay.chooseWindow() // Return, and Enter on the numeric keypad
+        case 123: nudge(-1, 0, by: step)
+        case 124: nudge(1, 0, by: step)
+        case 125: nudge(0, -1, by: step)
+        case 126: nudge(0, 1, by: step)
         default: break
         }
     }
@@ -141,13 +181,15 @@ final class SelectionView: NSView {
 
     override func mouseDragged(with event: NSEvent) {
         guard let dragStart else { return }
-        selection = Geometry.rect(from: dragStart, to: clamped(event))
+        let point = clamped(event)
+        selection = Geometry.rect(from: dragStart, to: point)
+        pointer = point
         needsDisplay = true
     }
 
     override func mouseUp(with event: NSEvent) {
         if overlay.mode == .window {
-            if let window = overlay.highlighted { overlay.finish(.window(window)) }
+            overlay.chooseWindow()
             return
         }
         defer { dragStart = nil }
@@ -180,8 +222,26 @@ final class SelectionView: NSView {
             selection.fill(using: .copy)
             NSColor.white.setStroke()
             NSBezierPath(rect: selection.insetBy(dx: -0.5, dy: -0.5)).stroke()
-            drawSize(of: selection)
+            SelectionLabel.draw(for: selection, scale: window?.backingScaleFactor ?? 1, in: bounds)
         }
+        guard overlay.mode == .area, let pointer else { return }
+        if overlay.showsCrosshair { drawCrosshair(at: pointer) }
+        if overlay.showsMagnifier, let image = overlay.images[displayID] { Magnifier.draw(image, at: pointer, in: bounds) }
+    }
+
+    private func drawCrosshair(at point: CGPoint) {
+        let path = NSBezierPath()
+        path.move(to: CGPoint(x: bounds.minX, y: point.y.rounded(.down) + 0.5))
+        path.line(to: CGPoint(x: bounds.maxX, y: point.y.rounded(.down) + 0.5))
+        path.move(to: CGPoint(x: point.x.rounded(.down) + 0.5, y: bounds.minY))
+        path.line(to: CGPoint(x: point.x.rounded(.down) + 0.5, y: bounds.maxY))
+        // Dark below light, to stay visible over anything.
+        NSColor.black.withAlphaComponent(0.4).setStroke()
+        path.lineWidth = 3
+        path.stroke()
+        NSColor.white.setStroke()
+        path.lineWidth = 1
+        path.stroke()
     }
 
     private func drawHighlightedWindow() {
@@ -196,9 +256,11 @@ final class SelectionView: NSView {
         border.lineWidth = 2
         border.stroke()
     }
+}
 
-    private func drawSize(of rect: CGRect) {
-        let scale = window?.backingScaleFactor ?? 1
+/// Size of the selection, in pixels, next to its corner.
+enum SelectionLabel {
+    static func draw(for rect: CGRect, scale: CGFloat, in bounds: CGRect) {
         let text = "\(Int((rect.width * scale).rounded())) × \(Int((rect.height * scale).rounded()))"
         let string = NSAttributedString(string: text, attributes: [
             .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .medium),

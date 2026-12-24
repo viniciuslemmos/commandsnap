@@ -16,6 +16,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             GeneralSettings(preferences: preferences, coordinator: coordinator)
         ))
         tabs.addTabViewItem(Self.tab(
+            String(localized: "Capture"), symbol: "camera.viewfinder", CaptureSettings(preferences: preferences)
+        ))
+        tabs.addTabViewItem(Self.tab(
             String(localized: "Shortcuts"), symbol: "keyboard",
             ShortcutSettings(preferences: preferences, recording: recording)
         ))
@@ -143,6 +146,32 @@ private struct GeneralSettings: View {
             if await coordinator.changeHistoryLimit(to: limit) { preferences.historyLimit = limit }
             pickerVersion += 1
         }
+    }
+}
+
+private struct CaptureSettings: View {
+    @Bindable var preferences: Preferences
+
+    var body: some View {
+        Form {
+            Section("While choosing an area") {
+                Toggle(isOn: $preferences.showsCrosshair) {
+                    Text("Show crosshair")
+                    Text("Lines across the screen, to line up the selection.")
+                }
+                Toggle(isOn: $preferences.showsMagnifier) {
+                    Text("Show magnifier")
+                    Text("Enlarges the pixels around the pointer. The arrow keys move it one point at a time.")
+                }
+                Toggle(isOn: $preferences.freezesScreen) {
+                    Text("Freeze the screen")
+                    Text("Captures the moment you press the shortcut, even if something is moving.")
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 500)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 

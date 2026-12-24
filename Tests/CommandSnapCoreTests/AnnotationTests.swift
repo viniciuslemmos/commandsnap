@@ -98,6 +98,143 @@ private func annotation(_ kind: Annotation.Kind, _ a: (Double, Double), _ b: (Do
     }
 }
 
+@Test func roundedRectangleLeavesTheCornersEmpty() throws {
+    let base = try makeImage(200, 200) { _, _ in (255, 255, 255) }
+    var item = annotation(.rectangle, (20, 20), (80, 80))
+    #expect(try Pixels(AnnotationRenderer.render(document([item]), base: base)).at(40, 40) == [255, 0, 0])
+    item.cornerStyle = .rounded
+    let pixels = try Pixels(AnnotationRenderer.render(document([item]), base: base))
+    #expect(pixels.at(40, 40) == [255, 255, 255])
+    #expect(pixels.at(100, 40) == [255, 0, 0] && pixels.at(40, 100) == [255, 0, 0])
+    // Too small for the full radius: must still draw.
+    item.end = Point(x: 22, y: 60)
+    #expect(try Pixels(AnnotationRenderer.render(document([item]), base: base)).at(42, 80) == [255, 0, 0])
+}
+
+@Test func annotationsSavedBeforeCornerStylesStillOpen() throws {
+    let data = try JSONEncoder().encode(annotation(.rectangle, (0, 0), (10, 10)))
+    #expect(!String(decoding: data, as: UTF8.self).contains("cornerStyle"))
+    #expect(try JSONDecoder().decode(Annotation.self, from: data).cornerStyle == nil)
+}
+
+private func addedImage(_ a: (Double, Double), _ b: (Double, Double)) -> Annotation {
+    var item = annotation(.image, a, b)
+    item.imageName = "photo"
+    return item
+}
+
+@Test func addedImageIsDrawnUprightBelowOtherAnnotations() throws {
+    let base = try makeImage(200, 200) { _, _ in (255, 255, 255) }
+    // Green on top, blue at the bottom.
+    let photo = try makeImage(10, 10) { _, y in y < 5 ? (0, 255, 0) : (0, 0, 255) }
+    let line = annotation(.line, (10, 50), (90, 50))
+    var item = addedImage((20, 20), (80, 80))
+    let pixels = try Pixels(AnnotationRenderer.render(document([line, item]), base: base, images: ["photo": photo]))
+    #expect(pixels.at(100, 60) == [0, 255, 0] && pixels.at(100, 140) == [0, 0, 255])
+    #expect(pixels.at(100, 100) == [255, 0, 0] && pixels.at(20, 20) == [255, 255, 255])
+    #expect(pixels.at(40, 40) == [0, 255, 0])
+    item.cornerStyle = .rounded
+    let rounded = try Pixels(AnnotationRenderer.render(document([item]), base: base, images: ["photo": photo]))
+    #expect(rounded.at(40, 40) == [255, 255, 255] && rounded.at(100, 60) == [0, 255, 0])
+    // A missing file must not prevent opening or exporting the capture.
+    #expect(try Pixels(AnnotationRenderer.render(document([item]), base: base)).at(100, 60) == [255, 255, 255])
+}
+
+@Test func blurAlsoHidesAddedImages() throws {
+    let base = try makeImage(200, 200) { _, _ in (255, 255, 255) }
+    let photo = try makeImage(120, 120) { x, _ in x / 2 % 2 == 0 ? (0, 0, 0) : (255, 255, 255) }
+    let image = addedImage((20, 20), (80, 80)), blur = annotation(.blur, (20, 20), (80, 80))
+    func row(_ items: [Annotation], crop: CGRect? = nil) throws -> [Int] {
+        let pixels = try Pixels(AnnotationRenderer.render(document(items, crop: crop), base: base, images: ["photo": photo]))
+        return (60..<100).map { pixels.at($0, 60)[0] }
+    }
+    let hidden = try row([image, blur])
+    #expect(hidden.max()! - hidden.min()! < 12)
+    #expect(abs(hidden[20] - 128) < 12)
+    // Same with only part of the image showing.
+    let cropped = try row([image, blur], crop: CGRect(x: 10, y: 10, width: 70, height: 70))
+    #expect(cropped.max()! - cropped.min()! < 12)
+    // An image added later covers the blur.
+    let visible = try row([blur, image])
+    #expect(visible.max()! - visible.min()! > 200)
+}
+
+@Test func layersKeepPicturesBelowUntilRearranged() {
+    let line = annotation(.line, (0, 0), (9, 9)), image = addedImage((0, 0), (9, 9)), blur = annotation(.blur, (0, 0), (9, 9))
+    var item = document([line, image, blur])
+    #expect(item.layers.map(\.id) == [image.id, blur.id, line.id])
+    #expect(!item.canMove(line.id, .forward) && !item.canMove(line.id, .toFront) && item.canMove(line.id, .backward))
+    #expect(!item.canMove(image.id, .toBack) && item.canMove(image.id, .forward))
+    item.move(image.id, .toFront)
+    #expect(item.layers.map(\.id) == [blur.id, line.id, image.id])
+    item.move(image.id, .backward)
+    #expect(item.layers.map(\.id) == [blur.id, image.id, line.id])
+    item.move(line.id, .toBack)
+    item.move(line.id, .forward)
+    #expect(item.layers.map(\.id) == [blur.id, line.id, image.id])
+    // New ones: drawings on top, and blur above every picture, so it hides them.
+    let arrow = annotation(.arrow, (0, 0), (9, 9)), second = annotation(.blur, (0, 0), (9, 9))
+    item.annotations += [arrow, second]
+    #expect(item.layers.map(\.id) == [blur.id, line.id, image.id, second.id, arrow.id])
+    item.annotations.removeAll { $0.id == line.id }
+    #expect(item.layers.map(\.id) == [blur.id, image.id, second.id, arrow.id])
+}
+
+@Test func rearrangingKeepsTheNumbering() {
+    let steps = (0..<3).map { annotation(.step, (Double($0) * 30, 20), (0, 0)) }
+    var item = document(steps)
+    item.move(steps[0].id, .toFront)
+    #expect(item.stepNumbers == [steps[0].id: 1, steps[1].id: 2, steps[2].id: 3])
+}
+
+@Test func layerOrderDecidesWhatIsVisible() throws {
+    let base = try makeImage(200, 200) { _, _ in (255, 255, 255) }
+    let photo = try makeImage(10, 10) { _, _ in (0, 0, 255) }
+    let line = annotation(.line, (10, 50), (90, 50)), image = addedImage((20, 20), (80, 80))
+    var item = document([line, image])
+    func center() throws -> [Int] {
+        try Pixels(AnnotationRenderer.render(item, base: base, images: ["photo": photo])).at(100, 100)
+    }
+    #expect(try center() == [255, 0, 0])
+    #expect(Annotation.hitTest(item.layers, at: CGPoint(x: 50, y: 50), tolerance: 4)?.id == line.id)
+    item.move(image.id, .toFront)
+    #expect(try center() == [0, 0, 255])
+    // What is hidden can't be clicked, but its visible part can.
+    #expect(Annotation.hitTest(item.layers, at: CGPoint(x: 50, y: 50), tolerance: 4)?.id == image.id)
+    #expect(Annotation.hitTest(item.layers, at: CGPoint(x: 12, y: 50), tolerance: 4)?.id == line.id)
+}
+
+@Test func blurHidesDrawingsMovedBelowIt() throws {
+    let base = try makeImage(200, 200) { _, _ in (255, 255, 255) }
+    let text = annotation(.text, (30, 30), (30, 30)), blur = annotation(.blur, (0, 0), (100, 100))
+    var item = document([text, blur])
+    item.move(text.id, .toBack)
+    let pixels = try Pixels(AnnotationRenderer.render(item, base: base))
+    let greens = (60..<110).flatMap { x in (60..<110).map { pixels.at(x, $0)[1] } }
+    #expect(greens.min()! > 100 && greens.min()! < 255)
+}
+
+@Test func imageInsideAFrameCanBeClicked() {
+    let image = addedImage((20, 20), (80, 80)), frame = annotation(.rectangle, (0, 0), (100, 100))
+    let layers = document([image, frame]).layers
+    #expect(Annotation.hitTest(layers, at: CGPoint(x: 50, y: 50), tolerance: 4)?.id == image.id)
+    #expect(Annotation.hitTest(layers, at: CGPoint(x: 0, y: 50), tolerance: 4)?.id == frame.id)
+}
+
+@Test(arguments: [Annotation.Handle.start, .end, .startXEndY, .endXStartY])
+func resizingAnImageKeepsItsProportions(handle: Annotation.Handle) {
+    let original = addedImage((100, 100), (300, 200))
+    for point in [CGPoint(x: 10, y: 20), CGPoint(x: 390, y: 260), CGPoint(x: 200, y: 150), CGPoint(x: 300, y: 100)] {
+        var item = original
+        item.move(handle, to: point)
+        #expect(abs(item.rect.width - item.rect.height * 2) < 0.001)
+        #expect(item.rect.height >= 7.999)
+    }
+    var same = original
+    same.move(handle, to: original.position(of: handle))
+    #expect(same.rect == original.rect)
+}
+
 @Test func blurRemovesDetailOnlyInsideRegion() throws {
     // 2 px stripes simulate small text.
     let base = try makeImage(200, 200) { x, _ in x / 2 % 2 == 0 ? (0, 0, 0) : (255, 255, 255) }

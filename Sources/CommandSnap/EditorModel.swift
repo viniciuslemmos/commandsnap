@@ -3,7 +3,7 @@ import CommandSnapCore
 import Observation
 import VisionKit
 
-enum EditorTool: String, CaseIterable, Identifiable {
+enum EditorTool: String, Codable, CaseIterable, Identifiable {
     case select, arrow, line, rectangle, ellipse, text, step, blur, crop
     /// Has its own button instead of a place among the drawing tools.
     case selectText
@@ -90,6 +90,27 @@ extension Annotation.ArrowStyle {
     }
 }
 
+extension Annotation.CornerStyle {
+    var title: String {
+        switch self {
+        case .square: String(localized: "Square Corners")
+        case .rounded: String(localized: "Rounded Corners")
+        }
+    }
+
+    var icon: NSImage {
+        let image = NSImage(size: NSSize(width: 24, height: 14), flipped: true) { rect in
+            let radius = self == .rounded ? 4.5 : 0
+            let path = NSBezierPath(roundedRect: rect.insetBy(dx: 3.5, dy: 1.5), xRadius: radius, yRadius: radius)
+            path.lineWidth = 1.25
+            path.stroke()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+}
+
 enum ZoomCommand {
     case zoomIn, zoomOut, fit
     /// 1 shows the capture at the size it had on screen.
@@ -100,13 +121,16 @@ enum ZoomCommand {
 @Observable
 final class EditorModel {
     let base: CGImage
+    /// Added images, by name. Deleted ones stay here, so undo can bring them back.
+    private(set) var images: [String: CGImage]
     let undoManager = UndoManager()
-    private(set) var tool: EditorTool = .arrow
+    private(set) var tool: EditorTool
     private(set) var document: CaptureDocument
     private(set) var selectionID: UUID?
-    private(set) var colorHex = "#FF3B30"
-    private(set) var lineWidth = 5.0
-    private(set) var arrowStyle = Annotation.ArrowStyle.straight
+    private(set) var colorHex: String
+    private(set) var lineWidth: Double
+    private(set) var arrowStyle: Annotation.ArrowStyle
+    private(set) var cornerStyle: Annotation.CornerStyle
     /// Crop being adjusted; only takes effect once applied.
     var cropDraft: CGRect? { didSet { onChange?() } }
     var status: String?
@@ -126,6 +150,7 @@ final class EditorModel {
     @ObservationIgnored private var toolBeforeText = EditorTool.select
     @ObservationIgnored private let folder: URL
     @ObservationIgnored private let store: CaptureStore
+    @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private var gestureStart: CaptureDocument?
     @ObservationIgnored private var lastCoalescingKey: String?
     @ObservationIgnored private var didReportSaveError = false
@@ -133,11 +158,19 @@ final class EditorModel {
     /// File created by this editor; saving again updates the same file.
     @ObservationIgnored private var savedURL: URL?
 
-    init(capture: StoredCapture, base: CGImage, store: CaptureStore) {
+    init(capture: StoredCapture, base: CGImage, store: CaptureStore, preferences: Preferences = .shared) {
+        let style = preferences.editorStyle
+        tool = style.tool
+        colorHex = style.colorHex
+        lineWidth = style.tool.annotationKind.map { style[lineWidth: $0] } ?? EditorStyle.defaultLineWidth
+        arrowStyle = style.arrowStyle
+        cornerStyle = style.cornerStyle
         document = capture.document
         folder = capture.folder
+        images = store.images(for: capture.document, in: capture.folder)
         self.base = base
         self.store = store
+        self.preferences = preferences
     }
 
     var scale: Double { document.metadata.scale }
@@ -161,8 +194,21 @@ final class EditorModel {
         if tool == .crop { applyCropDraft() }
         tool = newTool
         selectionID = nil
+        if let kind = newTool.annotationKind {
+            preferences.editorStyle.tool = newTool
+            useLastStyle(for: kind)
+        }
         cropDraft = newTool == .crop ? document.crop?.cgRect ?? fullRect : nil
         onChange?()
+    }
+
+    /// Selecting an annotation shows its style in the controls; a new one starts from the last style chosen.
+    private func useLastStyle(for kind: Annotation.Kind) {
+        let style = preferences.editorStyle
+        colorHex = style.colorHex
+        lineWidth = style[lineWidth: kind]
+        arrowStyle = style.arrowStyle
+        cornerStyle = style.cornerStyle
     }
 
     func startSelectingText() {
@@ -186,6 +232,7 @@ final class EditorModel {
             colorHex = annotation.colorHex
             lineWidth = annotation.lineWidth
             if annotation.kind == .arrow { arrowStyle = annotation.arrowStyle ?? .straight }
+            if annotation.kind == .rectangle || annotation.kind == .image { cornerStyle = annotation.cornerStyle ?? .square }
         }
         onChange?()
     }
@@ -193,6 +240,7 @@ final class EditorModel {
     func setColor(_ hex: String) {
         guard hex != colorHex else { return }
         colorHex = hex
+        preferences.editorStyle.colorHex = hex
         // The color picker sends many values in a row: they all become a single undo step.
         updateSelection(String(localized: "Color"), coalescing: "color") { $0.colorHex = hex }
         onChange?()
@@ -201,16 +249,36 @@ final class EditorModel {
     func setLineWidth(_ width: Double) {
         guard width != lineWidth else { return }
         lineWidth = width
+        if let kind = styledKind { preferences.editorStyle[lineWidth: kind] = width }
         updateSelection(String(localized: "Thickness"), coalescing: "lineWidth") { $0.lineWidth = width }
         onChange?()
     }
 
     func setArrowStyle(_ style: Annotation.ArrowStyle) {
         arrowStyle = style
+        preferences.editorStyle.arrowStyle = style
         if selection?.kind == .arrow {
             updateSelection(String(localized: "Arrow Style")) { $0.arrowStyle = style }
         }
         onChange?()
+    }
+
+    func setCornerStyle(_ style: Annotation.CornerStyle) {
+        cornerStyle = style
+        if selection?.kind == .image {
+            preferences.editorStyle.imageCornerStyle = style
+        } else {
+            preferences.editorStyle.cornerStyle = style
+        }
+        if selection?.kind == .rectangle || selection?.kind == .image {
+            updateSelection(String(localized: "Corner Style")) { $0.cornerStyle = style }
+        }
+        onChange?()
+    }
+
+    func moveSelection(_ move: CaptureDocument.LayerMove) {
+        guard let selectionID else { return }
+        perform(move.title) { $0.move(selectionID, move) }
     }
 
     /// Kind of annotation the style controls apply to.
@@ -237,6 +305,62 @@ final class EditorModel {
     func add(_ annotation: Annotation, name: String) {
         perform(name) { $0.annotations.append(annotation) }
         select(annotation)
+    }
+
+    /// - Parameter center: where to place them, or `nil` for the middle of the image.
+    func addImages(_ inputs: [ImageInput], at center: CGPoint? = nil) {
+        guard !inputs.isEmpty else { return }
+        Task {
+            var failure: Error?
+            for (index, input) in inputs.enumerated() {
+                do {
+                    let (data, image) = try await Self.read(input)
+                    let name = try store.addImage(data, to: folder)
+                    images[name] = image
+                    // Ready to be moved, and never on top of each other.
+                    choose(.select)
+                    addImage(image, name: name, at: center, offset: Double(index) * 24)
+                } catch {
+                    failure = error
+                }
+            }
+            if let failure {
+                Alerts.show(title: String(localized: "Couldn’t add the image"), message: failure.localizedDescription)
+            }
+        }
+    }
+
+    private func addImage(_ image: CGImage, name: String, at center: CGPoint?, offset: Double) {
+        let area = visibleRect
+        // Same resolution as the capture, unless that would cover most of it.
+        let size = Geometry.fit(
+            CGSize(width: Double(image.width) / scale, height: Double(image.height) / scale),
+            within: CGSize(width: area.width * 0.6, height: area.height * 0.6)
+        )
+        let middle = center ?? CGPoint(x: area.midX, y: area.midY)
+        let x = min(max(middle.x + offset - size.width / 2, area.minX), area.maxX - size.width)
+        let y = min(max(middle.y + offset - size.height / 2, area.minY), area.maxY - size.height)
+        add(
+            Annotation(
+                kind: .image, start: Point(x: x, y: y), end: Point(x: x + size.width, y: y + size.height),
+                cornerStyle: preferences.editorStyle.imageCornerStyle, imageName: name
+            ),
+            name: String(localized: "Add Image")
+        )
+    }
+
+    @concurrent
+    private static func read(_ input: ImageInput) async throws -> (Data, CGImage) {
+        let data = try input.load()
+        guard let image = ImageExport.decode(data) else { throw CocoaError(.fileReadCorruptFile) }
+        return (data, image)
+    }
+
+    /// Once the editor closes, undo can no longer bring back deleted images.
+    func close() {
+        commitPendingText?()
+        if tool == .crop { applyCropDraft() }
+        store.removeUnusedImages(for: document, in: folder)
     }
 
     func deleteSelection() {
@@ -358,10 +482,10 @@ final class EditorModel {
     private func export(_ completion: @escaping (EditorModel, CGImage, Data) -> Void) {
         commitPendingText?()
         if tool == .crop { finishCrop() }
-        let document = document, base = base
+        let document = document, base = base, images = images
         Task {
             do {
-                let (image, data) = try await Self.png(document, base: base)
+                let (image, data) = try await Self.png(document, base: base, images: images)
                 completion(self, image, data)
             } catch {
                 isFinishing = false
@@ -371,13 +495,17 @@ final class EditorModel {
     }
 
     @concurrent
-    static func render(_ document: CaptureDocument, base: CGImage) async throws -> CGImage {
-        try AnnotationRenderer.render(document, base: base)
+    static func render(
+        _ document: CaptureDocument, base: CGImage, images: [String: CGImage]
+    ) async throws -> CGImage {
+        try AnnotationRenderer.render(document, base: base, images: images)
     }
 
     @concurrent
-    private static func png(_ document: CaptureDocument, base: CGImage) async throws -> (CGImage, Data) {
-        let image = try await render(document, base: base)
+    private static func png(
+        _ document: CaptureDocument, base: CGImage, images: [String: CGImage]
+    ) async throws -> (CGImage, Data) {
+        let image = try await render(document, base: base, images: images)
         return (image, try ImageExport.png(from: image, scale: document.metadata.scale))
     }
 

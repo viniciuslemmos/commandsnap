@@ -57,7 +57,7 @@ final class LiveTextView: NSView, ImageAnalysisOverlayViewDelegate {
     private func read() async {
         do {
             // The edited image, so blurred or cropped parts can't be selected.
-            let image = try await EditorModel.render(document, base: model.base)
+            let image = try await EditorModel.render(document, base: model.base, images: model.images)
             let scale = model.scale
             let tiles = await Self.tiles(of: image, scale: scale)
             let analyzer = ImageAnalyzer()

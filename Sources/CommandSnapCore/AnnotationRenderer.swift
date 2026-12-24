@@ -6,7 +6,10 @@ import Foundation
 /// so the final file matches what is on screen.
 public enum AnnotationRenderer {
     /// Final image, already cropped, at the original resolution.
-    public static func render(_ document: CaptureDocument, base: CGImage) throws -> CGImage {
+    /// - Parameter images: the added images, by name.
+    public static func render(
+        _ document: CaptureDocument, base: CGImage, images: [String: CGImage] = [:]
+    ) throws -> CGImage {
         let scale = document.metadata.scale
         let full = CGRect(x: 0, y: 0, width: base.width, height: base.height)
         var output = full
@@ -22,7 +25,7 @@ public enum AnnotationRenderer {
         // Top-left origin and units in points, like the model.
         context.translateBy(x: -output.minX, y: output.height + output.minY)
         context.scaleBy(x: scale, y: -scale)
-        draw(document.annotations, base: base, scale: scale, in: context)
+        draw(document, base: base, images: images, in: context)
         guard let image = context.makeImage() else { throw ImageExportError.encodingFailed }
         return image
     }
@@ -30,22 +33,36 @@ public enum AnnotationRenderer {
     /// Expects a context with a top-left origin and units in image points.
     /// - Parameter hidden: annotation to skip (for example, text being edited).
     public static func draw(
-        _ annotations: [Annotation], base: CGImage, scale: Double, in context: CGContext, hidden: UUID? = nil
+        _ document: CaptureDocument, base: CGImage, images: [String: CGImage] = [:], in context: CGContext,
+        hidden: UUID? = nil
     ) {
+        let scale = document.metadata.scale
         let size = CGSize(width: Double(base.width) / scale, height: Double(base.height) / scale)
         draw(base, in: CGRect(origin: .zero, size: size), context: context)
 
-        // Blur affects the image itself, so it always goes below the other annotations.
-        for annotation in annotations where annotation.kind == .blur {
-            drawBlur(annotation.rect, base: base, scale: scale, in: context)
+        let steps = document.stepNumbers
+        /// Annotations drawn so far, which blur has to hide.
+        var below: [Annotation] = []
+        func drawAll(_ annotations: [Annotation], in context: CGContext) {
+            for annotation in annotations {
+                context.saveGState()
+                if annotation.kind == .image {
+                    if let image = annotation.imageName.flatMap({ images[$0] }) { draw(image, for: annotation, in: context) }
+                } else {
+                    draw(annotation, step: steps[annotation.id] ?? 0, in: context)
+                }
+                context.restoreGState()
+            }
         }
-        var step = 0
-        for annotation in annotations where annotation.kind != .blur {
-            if annotation.kind == .step { step += 1 }
-            guard annotation.id != hidden else { continue }
-            context.saveGState()
-            draw(annotation, step: step, in: context)
-            context.restoreGState()
+        for annotation in document.layers where annotation.id != hidden {
+            if annotation.kind == .blur {
+                drawBlur(annotation.rect, base: base, scale: scale, in: context, below: below.isEmpty ? nil : {
+                    drawAll(below, in: $0)
+                })
+            } else {
+                drawAll([annotation], in: context)
+                below.append(annotation)
+            }
         }
     }
 
@@ -65,7 +82,15 @@ public enum AnnotationRenderer {
         case .arrow:
             drawArrow(annotation, in: context)
         case .rectangle:
-            context.stroke(annotation.rect)
+            let radius = annotation.cornerRadius
+            if radius > 0 {
+                context.addPath(CGPath(
+                    roundedRect: annotation.rect, cornerWidth: radius, cornerHeight: radius, transform: nil
+                ))
+                context.strokePath()
+            } else {
+                context.stroke(annotation.rect)
+            }
         case .ellipse:
             context.strokeEllipse(in: annotation.rect)
         case .text:
@@ -81,12 +106,12 @@ public enum AnnotationRenderer {
             let white = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
             let black = CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)
             drawText("\(step)", at: origin, fontSize: fontSize, color: isLight(color) ? black : white, in: context)
-        case .blur:
+        case .blur, .image:
             break
         }
     }
 
-    /// Draws an arrow on its own, for previews. Same expectations as `draw(_:base:scale:in:hidden:)`.
+    /// Draws an arrow on its own, for previews. Same expectations as `draw(_:base:images:in:hidden:)`.
     public static func drawArrow(_ annotation: Annotation, in context: CGContext) {
         let start = annotation.start.cgPoint, end = annotation.end.cgPoint
         let length = hypot(end.x - start.x, end.y - start.y)
@@ -166,15 +191,45 @@ public enum AnnotationRenderer {
         CGPoint(x: point.x + cos(angle) * distance, y: point.y + sin(angle) * distance)
     }
 
-    // MARK: - Blur
+    // MARK: - Images and blur
+
+    private static func draw(_ image: CGImage, for annotation: Annotation, in context: CGContext) {
+        let rect = annotation.rect, radius = annotation.cornerRadius
+        context.saveGState()
+        if radius > 0 {
+            context.addPath(CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil))
+            context.clip()
+        }
+        context.interpolationQuality = .high
+        draw(image, in: rect, context: context)
+        context.restoreGState()
+    }
+
+    /// Part of the capture, in pixels, including what is drawn over it.
+    private static func region(
+        _ pixels: CGRect, of base: CGImage, scale: Double, below: ((CGContext) -> Void)?
+    ) -> CGImage? {
+        guard let region = base.cropping(to: pixels), let below else { return base.cropping(to: pixels) }
+        guard let context = makeContext(width: Int(pixels.width), height: Int(pixels.height), like: base) else { return nil }
+        context.translateBy(x: -pixels.minX, y: pixels.height + pixels.minY)
+        context.scaleBy(x: scale, y: -scale)
+        draw(region, in: CGRect(
+            x: pixels.minX / scale, y: pixels.minY / scale, width: pixels.width / scale, height: pixels.height / scale
+        ), context: context)
+        below(context)
+        return context.makeImage()
+    }
 
     /// Reduces the region to a few averaged blocks before enlarging it. The original detail is discarded,
     /// not just smeared, so it can't be recovered from the exported image.
-    private static func drawBlur(_ rect: CGRect, base: CGImage, scale: Double, in context: CGContext) {
+    private static func drawBlur(
+        _ rect: CGRect, base: CGImage, scale: Double, in context: CGContext, below: ((CGContext) -> Void)?
+    ) {
         let pixels = CGRect(
             x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale
         ).integral.intersection(CGRect(x: 0, y: 0, width: base.width, height: base.height))
-        guard !pixels.isEmpty, let region = base.cropping(to: pixels) else { return }
+        guard !pixels.isEmpty, let region = region(pixels, of: base, scale: scale, below: below)
+        else { return }
 
         // Blocks of 12 to 40 points: larger than letters, including those in headings.
         let block = min(max(min(pixels.width, pixels.height) / 2, 12 * scale), 40 * scale)
@@ -282,7 +337,7 @@ public enum AnnotationRenderer {
         context.restoreGState()
     }
 
-    private static func makeContext(width: Int, height: Int, like image: CGImage) -> CGContext? {
+    static func makeContext(width: Int, height: Int, like image: CGImage) -> CGContext? {
         func make(_ space: CGColorSpace) -> CGContext? {
             CGContext(
                 data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,

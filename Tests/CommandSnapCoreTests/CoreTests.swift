@@ -106,6 +106,45 @@ private func withTemporaryDirectory(_ body: (URL) async throws -> Void) async th
     #expect(abs(dpi - 144) < 0.1)
 }
 
+@Test func addedImagesAreUpright() throws {
+    let context = try #require(CGContext(
+        data: nil, width: 40, height: 20, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+    ))
+    let data = NSMutableData()
+    let destination = try #require(CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil))
+    // Like a photo taken with the phone upright: stored sideways.
+    CGImageDestinationAddImage(destination, try #require(context.makeImage()), [kCGImagePropertyOrientation: 6] as CFDictionary)
+    #expect(CGImageDestinationFinalize(destination))
+    let image = try #require(ImageExport.decode(data as Data))
+    #expect(image.width == 20 && image.height == 40)
+    #expect(ImageExport.decode(Data("not an image".utf8)) == nil)
+}
+
+@Test func addedImagesStayWithTheCapture() async throws {
+    try await withTemporaryDirectory { directory in
+        let store = CaptureStore(directory: directory)
+        let context = try #require(CGContext(
+            data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        let png = try ImageExport.png(from: try #require(context.makeImage()), scale: 1)
+        let saved = try await store.save(makeDocument(), imageData: Data())
+        let kept = try store.addImage(png, to: saved.folder), deleted = try store.addImage(png, to: saved.folder)
+        var document = saved.document
+        document.annotations = [kept, "../document.json"].map {
+            Annotation(kind: .image, start: Point(x: 0, y: 0), end: Point(x: 4, y: 4), imageName: $0)
+        }
+        try store.update(document, in: saved.folder)
+        #expect(store.reload(saved).document == document)
+        store.removeUnusedImages(for: document, in: saved.folder)
+        #expect(Set(store.images(for: document, in: saved.folder).keys) == [kept])
+        #expect(!FileManager.default.fileExists(atPath: saved.folder.appendingPathComponent("Images/\(deleted)").path))
+        try await store.removeAll()
+        #expect(throws: (any Error).self) { try store.addImage(png, to: saved.folder) }
+    }
+}
+
 @Test func loweringTheLimitDeletesTheOldest() async throws {
     try await withTemporaryDirectory { directory in
         let store = CaptureStore(directory: directory, limit: 10)

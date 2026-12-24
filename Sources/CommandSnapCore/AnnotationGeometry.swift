@@ -12,7 +12,7 @@ extension Annotation {
         switch kind {
         case .arrow where arrowStyle == .curved: [.start, .end, .bend]
         case .arrow, .line: [.start, .end]
-        case .rectangle, .ellipse, .blur: [.start, .end, .startXEndY, .endXStartY]
+        case .rectangle, .ellipse, .blur, .image: [.start, .end, .startXEndY, .endXStartY]
         case .text, .step: []
         }
     }
@@ -28,6 +28,7 @@ extension Annotation {
     }
 
     public mutating func move(_ handle: Handle, to point: CGPoint) {
+        let point = kind == .image ? proportional(point, for: handle) : point
         switch handle {
         case .start: start = Point(point)
         case .end: end = Point(point)
@@ -40,6 +41,20 @@ extension Annotation {
             let mx = point.x - (start.x + end.x) / 2, my = point.y - (start.y + end.y) / 2
             bend = min(max((mx * -dy + my * dx) / lengthSquared, -1.5), 1.5)
         }
+    }
+
+    /// Closest point that keeps the proportions, measured from the opposite corner.
+    private func proportional(_ point: CGPoint, for handle: Handle) -> CGPoint {
+        let corner = position(of: handle)
+        let anchor = CGPoint(x: start.x + end.x - corner.x, y: start.y + end.y - corner.y)
+        guard rect.width > 0, rect.height > 0 else { return point }
+        let dx = point.x - anchor.x, dy = point.y - anchor.y
+        let smallest = 8 / min(rect.width, rect.height)
+        let factor = max(abs(dx) / rect.width, abs(dy) / rect.height, smallest)
+        return CGPoint(
+            x: anchor.x + (dx < 0 ? -factor : factor) * rect.width,
+            y: anchor.y + (dy < 0 ? -factor : factor) * rect.height
+        )
     }
 
     public static let defaultBend = 0.2
@@ -71,6 +86,12 @@ extension Annotation {
 
     public var fontSize: Double { lineWidth * 4 + 4 }
     public var stepRadius: Double { lineWidth * 2 + 6 }
+    /// Grows with the thickness, so thick frames still look rounded on the inside.
+    var cornerRadius: Double {
+        guard cornerStyle == .rounded else { return 0 }
+        let side = min(rect.width, rect.height)
+        return kind == .image ? side * 0.08 : min(lineWidth * 2 + 8, side / 2)
+    }
 
     /// Area covered in the image, not counting line thickness.
     public var bounds: CGRect {
@@ -84,11 +105,15 @@ extension Annotation {
         }
     }
 
-    /// Annotation under the point. Strokes take precedence over the inside of shapes,
-    /// so a frame doesn't block what is inside it.
-    public static func hitTest(_ annotations: [Annotation], at point: CGPoint, tolerance: Double) -> Annotation? {
-        annotations.last { $0.isStroke(at: point, tolerance: tolerance) }
-            ?? annotations.last { $0.bounds.contains(point) && $0.kind != .arrow && $0.kind != .line }
+    /// Annotation under the point, given the layers from bottom to top. Strokes and pictures take precedence
+    /// over the inside of shapes, so a frame doesn't block what is inside it.
+    public static func hitTest(_ layers: [Annotation], at point: CGPoint, tolerance: Double) -> Annotation? {
+        // Nothing below a picture can be seen, so it can't be clicked either.
+        let picture = layers.lastIndex { $0.isPicture && $0.bounds.contains(point) }
+        let visible = layers[(picture.map { $0 + 1 } ?? 0)...]
+        return visible.last { $0.isStroke(at: point, tolerance: tolerance) }
+            ?? picture.map { layers[$0] }
+            ?? visible.last { $0.bounds.contains(point) && $0.kind != .arrow && $0.kind != .line }
     }
 
     private func isStroke(at point: CGPoint, tolerance: Double) -> Bool {
@@ -107,7 +132,7 @@ extension Annotation {
             return rect.insetBy(dx: -reach, dy: -reach).contains(point) && (inner.isNull || !inner.contains(point))
         case .text, .step:
             return bounds.insetBy(dx: -tolerance, dy: -tolerance).contains(point)
-        case .blur:
+        case .blur, .image:
             return false
         }
     }
