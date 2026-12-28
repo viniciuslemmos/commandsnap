@@ -13,7 +13,13 @@ final class ThumbnailPresenter {
         let model: ThumbnailModel
         /// Only while pinned.
         var panel: NSPanel?
-        var id: UUID { model.capture.document.id }
+        let restore: () -> Void
+        var id: UUID { model.id }
+    }
+
+    private struct Closed {
+        let id: UUID
+        let restore: () -> Void
     }
 
     /// Newest first.
@@ -32,40 +38,65 @@ final class ThumbnailPresenter {
     private var swipe: Swipe?
     /// The end of a flick, after the fingers leave the trackpad.
     private var ignoresMomentum = false
+    /// The ones the user closed last, together with any closed at the same time, to bring them back.
+    private var closed: [[Closed]] = []
+    private static let maximumClosed = 5
+    /// Out of the way until the user wants them back, or until the next capture.
+    private(set) var isHidden = false
     /// Where pinned thumbnails go back to after being edited.
     private var pinnedOrigins: [UUID: CGPoint] = [:]
 
     init() {
         list.onCloseAll = { [weak self] in
             guard let self else { return }
-            for entry in entries where !entry.model.isPinned { cancelTimer(entry.id) }
-            entries.removeAll { !$0.model.isPinned }
-            layout()
+            dismiss(entries.filter { !$0.model.isPinned }.map(\.id))
         }
     }
 
     var hasPinned: Bool { entries.contains { $0.model.isPinned } }
+    var isEmpty: Bool { entries.isEmpty }
+    var canReopen: Bool { !closed.isEmpty }
+
+    func recording(_ id: UUID) -> Recording? { entries.first { $0.id == id }?.model.recording }
 
     /// - Parameter file: the image dragged into other apps. It must match what the thumbnail shows.
     func show(
         _ capture: StoredCapture, image: CGImage, data: Data, file: URL?,
         onEdit: @escaping (_ selectingText: Bool) -> Void
     ) {
-        close(capture.document.id)
-        let id = capture.document.id
+        let id = capture.document.id, metadata = capture.document.metadata
+        let content = ThumbnailModel.Content.image(data, name: capture.document.imageFileName, edit: { [weak self] in
+            self?.rememberPin(id)
+            onEdit($0)
+        })
+        insert(id, date: metadata.capturedAt, origin: metadata.origin, image: image, file: file, content: content)
+    }
+
+    /// - Parameter onOpen: to play the recording or to cut its start and end.
+    func show(_ recording: Recording, onOpen: @escaping (_ trimming: Bool) -> Void) {
+        // Showing it again, after cutting it, keeps a pinned thumbnail where it was.
+        rememberPin(recording.id)
+        insert(
+            recording.id, date: recording.date, origin: recording.origin, image: recording.poster, file: recording.file,
+            content: .recording(recording, open: onOpen)
+        )
+    }
+
+    private func insert(
+        _ id: UUID, date: Date, origin: String?, image: CGImage, file: URL?, content: ThumbnailModel.Content
+    ) {
+        close(id)
+        setHidden(false)
         let model = ThumbnailModel(
-            capture: capture, image: image, data: data, file: file, isPinned: pinnedOrigins[id] != nil,
-            onEdit: { [weak self] selectingText in
-                self?.rememberPin(id)
-                onEdit(selectingText)
-            },
-            onPinChange: { [weak self] in self?.pinChanged(id) }
-        ) { [weak self] in self?.close(id) }
+            id: id, date: date, origin: origin, image: image, file: file, content: content,
+            isPinned: pinnedOrigins[id] != nil, onPinChange: { [weak self] in self?.pinChanged(id) }
+        ) { [weak self] in self?.dismiss([id]) }
 
         // By when they were taken, so editing one doesn't change its place.
-        let date = capture.document.metadata.capturedAt
-        let index = entries.firstIndex { $0.model.capture.document.metadata.capturedAt <= date } ?? entries.endIndex
-        entries.insert(Entry(model: model), at: index)
+        let index = entries.firstIndex { $0.model.date <= date } ?? entries.endIndex
+        entries.insert(Entry(model: model) { [weak self] in
+            self?.insert(id, date: date, origin: origin, image: image, file: file, content: content)
+        }, at: index)
         let excess = entries.filter { !$0.model.isPinned }.dropFirst(Self.maximum)
         // The one being shown stays, even if it's the oldest.
         for entry in excess where entry.id != id { close(entry.id) }
@@ -84,14 +115,37 @@ final class ThumbnailPresenter {
             cancelTimer($0.id)
         }
         entries = []
+        closed = []
         layout()
     }
 
     func closePinned() {
-        for entry in entries where entry.model.isPinned { close(entry.id) }
+        dismiss(entries.filter(\.model.isPinned).map(\.id))
     }
 
+    /// Closed by the user, who may want them back.
+    private func dismiss(_ ids: [UUID]) {
+        let group = entries.filter { ids.contains($0.id) }.map { Closed(id: $0.id, restore: $0.restore) }
+        guard !group.isEmpty else { return }
+        ids.forEach(close)
+        closed = (closed + [group]).suffix(Self.maximumClosed)
+    }
+
+    /// Brings back the last one closed, or all of them if they were closed together.
+    func reopenLast() { closed.popLast()?.forEach { $0.restore() } }
+
+    func setHidden(_ hides: Bool) {
+        guard hides != isHidden else { return }
+        isHidden = hides
+        // They don't close on their own while the user can't see them.
+        for entry in entries { if hides { cancelTimer(entry.id) } else { startTimer(entry.id) } }
+        for panel in entries.compactMap(\.panel) { if hides { panel.orderOut(nil) } else { panel.orderFrontRegardless() } }
+        layout()
+    }
+
+    /// Closed for good, such as when the capture is opened in the editor or deleted.
     func close(_ id: UUID) {
+        closed = closed.map { $0.filter { $0.id != id } }.filter { !$0.isEmpty }
         guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
         entries.remove(at: index).panel?.orderOut(nil)
         cancelTimer(id)
@@ -109,7 +163,7 @@ final class ThumbnailPresenter {
             // Never disappears from under the pointer, or while being dragged to another app.
             while !Task.isCancelled, self?.isInUse == true { try? await Task.sleep(for: .seconds(1)) }
             guard !Task.isCancelled else { return }
-            self?.close(id)
+            self?.dismiss([id])
         }
     }
 
@@ -291,7 +345,7 @@ final class ThumbnailPresenter {
         }
 
         list.models = listed
-        guard !listed.isEmpty else { return listPanel.orderOut(nil) }
+        guard !listed.isEmpty, !isHidden else { return listPanel.orderOut(nil) }
         let size = list.contentSize
         let column = Geometry.column(
             size, in: area, margin: Self.margin, spacing: ThumbnailList.spacing,
@@ -348,7 +402,7 @@ struct ThumbnailListView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: ThumbnailList.spacing) {
-                        ForEach(list.models, id: \.capture.document.id) { model in
+                        ForEach(list.models, id: \.id) { model in
                             card(model)
                         }
                     }
@@ -388,7 +442,16 @@ final class ThumbnailModel {
     static let spacing: CGFloat = 10
     static let buttonHeight: CGFloat = 24
 
-    let capture: StoredCapture
+    enum Content {
+        case image(Data, name: String, edit: (_ selectingText: Bool) -> Void)
+        case recording(Recording, open: (_ trimming: Bool) -> Void)
+    }
+
+    let id: UUID
+    /// When it was captured.
+    let date: Date
+    let content: Content
+    private let origin: String?
     /// Only as large as the card needs: many can be on screen at once.
     let image: CGImage
     let file: URL?
@@ -413,26 +476,24 @@ final class ThumbnailModel {
     private(set) var status: String?
     /// Stays on screen, even after copying or saving, until the user closes it.
     private(set) var isPinned: Bool
-    private let data: Data
-    private let onEdit: (_ selectingText: Bool) -> Void
     private let onPinChange: () -> Void
     @ObservationIgnored private var statusTask: Task<Void, Never>?
     private let onClose: () -> Void
 
     init(
-        capture: StoredCapture, image: CGImage, data: Data, file: URL?, isPinned: Bool = false,
-        onEdit: @escaping (_ selectingText: Bool) -> Void, onPinChange: @escaping () -> Void,
-        onClose: @escaping () -> Void
+        id: UUID, date: Date, origin: String?, image: CGImage, file: URL?, content: Content, isPinned: Bool = false,
+        onPinChange: @escaping () -> Void, onClose: @escaping () -> Void
     ) {
-        self.capture = capture
+        self.id = id
+        self.date = date
+        self.origin = origin
+        self.content = content
         let width = Preferences.shared.thumbnailSize.width
         let image = Self.reduced(image, width: width)
         self.image = image
         let height = width * CGFloat(image.height) / CGFloat(image.width)
         imageSize = CGSize(width: width, height: min(max(height, width * 5 / 12), width * 2 / 3).rounded())
-        self.data = data
         self.file = file
-        self.onEdit = onEdit
         self.isPinned = isPinned
         self.onPinChange = onPinChange
         self.onClose = onClose
@@ -466,19 +527,24 @@ final class ThumbnailModel {
     }
 
     var sourceName: String {
-        capture.document.metadata.origin ?? String(localized: "screen")
+        origin ?? String(localized: "screen")
     }
 
     func copy() {
-        guard Clipboard.copy(png: data) else {
+        let isCopied = switch content {
+        case .image(let data, _, _): Clipboard.copy(png: data)
+        case .recording(let recording, _): Clipboard.copy(file: recording.file)
+        }
+        guard isCopied else {
             return Alerts.show(title: String(localized: "Couldn’t copy"), message: String(localized: "Try again."))
         }
         finish(String(localized: "Copied"))
     }
 
     func save() {
+        guard case .image(let data, let name, _) = content else { return }
         do {
-            _ = try AppFolders.save(png: data, named: capture.document.imageFileName)
+            _ = try AppFolders.save(png: data, named: name)
             finish(AppFolders.savedMessage)
         } catch {
             Alerts.show(title: String(localized: "Couldn’t save"), message: error.localizedDescription)
@@ -486,10 +552,20 @@ final class ThumbnailModel {
     }
 
     func edit(selectingText: Bool = false) {
+        guard case .image(_, _, let edit) = content else { return }
         // Before closing, so a pinned thumbnail can come back to the same place.
-        onEdit(selectingText)
+        edit(selectingText)
         onClose()
     }
+
+    /// The thumbnail stays: the recording is already saved, and it is updated after cutting.
+    func open(trimming: Bool) {
+        if case .recording(_, let open) = content { open(trimming) }
+    }
+
+    func showInFinder() { if let file { NSWorkspace.shared.activateFileViewerSelecting([file]) } }
+
+    var recording: Recording? { if case .recording(let recording, _) = content { recording } else { nil } }
 
     func togglePin() {
         isPinned.toggle()
@@ -523,11 +599,22 @@ struct ThumbnailView: View {
                 .contentShape(.rect)
                 .onDrag { model.file.flatMap(NSItemProvider.init(contentsOf:)) ?? NSItemProvider() }
                 .help("Drag to another app")
-                .accessibilityLabel("Capture of \(model.sourceName)")
+                .accessibilityLabel(
+                    model.recording == nil ? "Capture of \(model.sourceName)" : "Recording of \(model.sourceName)"
+                )
+                .overlay { if model.recording != nil { playButton } }
+                .overlay(alignment: .bottomTrailing) { if let recording = model.recording { details(of: recording) } }
 
             if let status = model.status {
                 Label(status, systemImage: "checkmark.circle.fill")
                     .frame(height: ThumbnailModel.buttonHeight)
+            } else if model.recording != nil {
+                HStack {
+                    Button("Trim", systemImage: "scissors") { model.open(trimming: true) }
+                    Button("Copy", systemImage: "doc.on.doc", action: model.copy)
+                    Button("Show", systemImage: "folder", action: model.showInFinder).help("Show in Finder")
+                }
+                .frame(height: ThumbnailModel.buttonHeight)
             } else {
                 HStack {
                     Button("Edit", systemImage: "pencil.tip.crop.circle") { model.edit() }
@@ -539,8 +626,10 @@ struct ThumbnailView: View {
         }
         .overlay(alignment: .topLeading) {
             HStack(spacing: 4) {
-                Button("Select Text", systemImage: "text.viewfinder") { model.edit(selectingText: true) }
-                    .help("Select Text")
+                if model.recording == nil {
+                    Button("Select Text", systemImage: "text.viewfinder") { model.edit(selectingText: true) }
+                        .help("Select Text")
+                }
                 Button(
                     model.isPinned ? "Unpin Thumbnail" : "Pin Thumbnail",
                     systemImage: model.isPinned ? "pin.fill" : "pin", action: model.togglePin
@@ -572,10 +661,32 @@ struct ThumbnailView: View {
         .background { if model.isPinned { WindowDragArea() } }
         .modifier(SystemPanelBackground())
     }
+
+    private var playButton: some View {
+        Button("Play", systemImage: "play.fill") { model.open(trimming: false) }
+            .labelStyle(.iconOnly)
+            .controlSize(.large)
+            .buttonBorderShape(.circle)
+            .modifier(FloatingButtonStyle())
+            .help("Play")
+    }
+
+    private func details(of recording: Recording) -> some View {
+        Text(verbatim: recording.format == .gif
+            ? "GIF · \(RecordingSession.time(Int(recording.duration.rounded())))"
+            : RecordingSession.time(Int(recording.duration.rounded())))
+            .font(.caption.weight(.medium))
+            .monospacedDigit()
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(.regularMaterial, in: .capsule)
+            .padding(6)
+            .allowsHitTesting(false)
+    }
 }
 
 /// Moves its window when dragged.
-private struct WindowDragArea: NSViewRepresentable {
+struct WindowDragArea: NSViewRepresentable {
     func makeNSView(context: Context) -> WindowDragView { WindowDragView() }
     func updateNSView(_ view: WindowDragView, context: Context) {}
 }

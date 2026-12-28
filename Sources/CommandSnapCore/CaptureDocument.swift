@@ -32,6 +32,50 @@ public enum CaptureKind: String, Codable, Sendable {
     case area, window, screen, scrolling
     /// An image the user opened, not a capture.
     case file
+    /// A movie. The image is its first frame.
+    case recording
+}
+
+/// What the history needs to know about a movie.
+public struct RecordingInfo: Codable, Sendable, Equatable {
+    /// Of the user's copy. The history keeps the original, as it was recorded.
+    public var format: RecordingFormat
+    /// Of what was kept, in seconds.
+    public var duration: Double
+    /// What was kept after trimming, in seconds; `nil` for everything.
+    public var start, end: Double?
+    /// The user's copy, and a bookmark that finds it even if it is moved or renamed.
+    public var path: String
+    public var bookmark: Data?
+
+    public init(format: RecordingFormat, duration: Double, range: ClosedRange<Double>? = nil, file: URL) {
+        self.format = format
+        self.duration = duration
+        path = file.path
+        self.range = range
+        self.file = file
+    }
+
+    public var range: ClosedRange<Double>? {
+        get {
+            guard let start, let end, start < end else { return nil }
+            return start...end
+        }
+        set { (start, end) = (newValue?.lowerBound, newValue?.upperBound) }
+    }
+
+    /// It may no longer exist.
+    public var file: URL {
+        get {
+            var isStale = false
+            return bookmark.flatMap { try? URL(resolvingBookmarkData: $0, options: .withoutUI, bookmarkDataIsStale: &isStale) }
+                ?? URL(fileURLWithPath: path)
+        }
+        set {
+            path = newValue.path
+            bookmark = try? newValue.bookmarkData()
+        }
+    }
 }
 
 /// App and window the capture came from.
@@ -216,6 +260,8 @@ public struct CaptureDocument: Codable, Sendable, Equatable, Identifiable {
     public var resizeFactor: Double?
     /// Background, margins, corners and shadow around the image. `nil` leaves it as captured.
     public var backdrop: Backdrop?
+    /// Only for recordings.
+    public var recording: RecordingInfo?
 
     public init(
         id: UUID = UUID(),

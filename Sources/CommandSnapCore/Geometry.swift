@@ -1,6 +1,15 @@
 import CoreGraphics
 
 public enum Geometry {
+    /// Size of a movie in pixels: even, as H.264 requires, and within what video chips can encode.
+    /// - Parameter limit: the longest and the shortest side.
+    public static func movieSize(_ size: CGSize, limit: CGSize = CGSize(width: 4096, height: 2304)) -> CGSize {
+        let bounds = size.width >= size.height ? limit : CGSize(width: limit.height, height: limit.width)
+        let scale = min(bounds.width / size.width, bounds.height / size.height, 1)
+        func even(_ value: CGFloat) -> CGFloat { max((value * scale / 2).rounded(.down) * 2, 2) }
+        return CGSize(width: even(size.width), height: even(size.height))
+    }
+
     /// Converts between AppKit coordinates (bottom-left origin) and Core Graphics ones
     /// (top-left origin). The operation is symmetric: it works both ways.
     public static func flip(_ rect: CGRect, primaryScreenHeight: CGFloat) -> CGRect {

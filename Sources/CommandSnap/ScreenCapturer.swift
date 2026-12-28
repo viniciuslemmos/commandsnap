@@ -68,8 +68,7 @@ enum ScreenCapturer {
         }
         // Thumbnails and the selection overlay never show up in captures. The editor and pinned captures do.
         let ownPanels = content.windows.filter {
-            $0.owningApplication?.processID == getpid() && $0.windowLayer != 0
-                && !(NSApp.window(withWindowNumber: Int($0.windowID)) is PinPanel)
+            $0.owningApplication?.processID == getpid() && !showsInCaptures($0)
         }
         let filter = SCContentFilter(display: display, excludingWindows: ownPanels)
         let scale = CGFloat(filter.pointPixelScale)
@@ -81,6 +80,13 @@ enum ScreenCapturer {
         let configuration = makeConfiguration(size: target.size, scale: scale)
         configuration.sourceRect = target.offsetBy(dx: -bounds.minX, dy: -bounds.minY)
         return Area(filter: filter, configuration: configuration, scale: scale, region: target)
+    }
+
+    /// Whether one of CommandSnap's own windows is for the user, such as the editor, and not one of its controls.
+    /// The window itself knows: macOS lists a panel that was just shown as a regular window at first.
+    static func showsInCaptures(_ window: SCWindow) -> Bool {
+        guard let own = NSApp.window(withWindowNumber: Int(window.windowID)) else { return window.windowLayer == 0 }
+        return own.level == .normal || own is PinPanel
     }
 
     /// Every display at this moment. Skips the ones that can't be captured.
@@ -96,17 +102,13 @@ enum ScreenCapturer {
 
     /// Captures only the window, even if another one covers it, with transparent corners and no shadow.
     static func captureWindow(_ windowID: CGWindowID) async throws -> CapturedImage {
-        let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
-        guard let window = content.windows.first(where: { $0.windowID == windowID }) else {
-            throw CaptureError.windowNotFound
-        }
-        let filter = SCContentFilter(desktopIndependentWindow: window)
+        let filter = try await filter(for: windowID)
         let scale = CGFloat(filter.pointPixelScale)
         let configuration = makeConfiguration(size: filter.contentRect.size, scale: scale)
         configuration.ignoreShadowsSingleWindow = true
         configuration.backgroundColor = .clear
         let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
-        return CapturedImage(image: image, scale: Double(scale), region: window.frame)
+        return CapturedImage(image: image, scale: Double(scale), region: filter.contentRect)
     }
 
     private static func makeConfiguration(size: CGSize, scale: CGFloat) -> SCStreamConfiguration {
@@ -116,5 +118,62 @@ enum ScreenCapturer {
         configuration.captureResolution = .best
         configuration.showsCursor = false
         return configuration
+    }
+}
+
+// MARK: - Recording
+
+extension ScreenCapturer {
+    /// Notifications, and also widgets, which are below every regular window.
+    private static let notificationCenter = "com.apple.notificationcenterui"
+    private static let finder = "com.apple.finder"
+
+    /// A whole display, without CommandSnap's own panels and, if wanted, without notifications or
+    /// what is on the desktop. The wallpaper stays.
+    /// Apps are left out, instead of windows, so it also applies to what shows up later.
+    /// - Parameter panels: panels just shown, which must be left out.
+    static func recordingFilter(
+        for displayID: CGDirectDisplayID, hidingNotifications: Bool, hidingDesktop: Bool, leavingOut panels: [NSPanel] = []
+    ) async throws -> SCContentFilter {
+        var content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+        let numbers = Set(panels.map { CGWindowID($0.windowNumber) })
+        for _ in 0..<40 where !numbers.isSubset(of: content.windows.map(\.windowID)) {
+            try await Task.sleep(for: .milliseconds(25))
+            content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+        }
+        guard let display = content.displays.first(where: { $0.displayID == displayID }) else {
+            throw CaptureError.displayNotFound
+        }
+        // Also through the windows: the list of apps can leave out the one asking for it.
+        let apps = content.applications + content.windows.compactMap(\.owningApplication)
+        var seen: Set<pid_t> = []
+        let excluded = apps.filter {
+            ($0.processID == getpid() || hidingNotifications && $0.bundleIdentifier == notificationCenter)
+                && seen.insert($0.processID).inserted
+        }
+        // Exceptions work both ways: they show windows of the apps left out, and hide windows of the others.
+        let exceptions = content.windows.filter { window in
+            guard let app = window.owningApplication else { return false }
+            let isOnDesktop = window.windowLayer < 0
+            if app.processID == getpid() {
+                return showsInCaptures(window)
+            }
+            switch app.bundleIdentifier {
+            case notificationCenter: return isOnDesktop && hidingDesktop != hidingNotifications
+            // The icons are all in one window, apart from those of its folders.
+            case finder: return isOnDesktop && hidingDesktop
+            default: return false
+            }
+        }
+        return SCContentFilter(display: display, excludingApplications: excluded, exceptingWindows: exceptions)
+    }
+
+    /// Only the window, wherever it goes.
+    static func filter(for windowID: CGWindowID) async throws -> SCContentFilter {
+        let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+        guard let window = content.windows.first(where: { $0.windowID == windowID }) else {
+            throw CaptureError.windowNotFound
+        }
+        return SCContentFilter(desktopIndependentWindow: window)
     }
 }

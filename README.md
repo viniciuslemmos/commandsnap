@@ -18,6 +18,7 @@
 - Capture the entire screen, an area or a window
 - Global shortcuts and a menu bar menu
 - Pin captures to the screen, floating above other windows
+- Record the screen, a window or an area as MP4 or GIF, with your microphone and the sound of the Mac, and no watermark or time limit
 - Copy text from anything on screen, read on your Mac with Apple's text recognition
 - Floating thumbnail to edit, copy, save or drag into another app
 - Editor with arrows, lines, shapes, text, numbering, blur and crop
@@ -38,12 +39,13 @@
 | ⌥⇧⌘4 | Capture the previous area again |
 | ⌥⇧⌘5 | Capture with options |
 | ⇧⌘2 | Copy the text or QR Code in an area |
+| ⇧⌘6 | Record the screen; press it again to stop |
 
 You can change them in **Settings… › Shortcuts**, from the menu bar menu.
 
 While selecting, **Space** switches between area and window, and **Esc** cancels. To capture the highlighted window, click it or press **Return**.
 
-**Capture with options** opens an area you can move and resize before capturing, with its exact size in pixels, locked proportions (such as 16:9) and a timer of 3, 5 or 10 seconds. It remembers your last area.
+**Capture with options** opens an area you can move and resize before capturing, with its exact size in pixels, locked proportions (such as 16:9) and a timer of 3, 5 or 10 seconds. It opens on the screen the pointer is on and remembers your last area. To use another screen, drag the area there or click on it.
 
 **Capture with scrolling** turns a long page, conversation or table into a single image. Choose the area, scroll down or to the right at your own pace, and click **Done** or press **⌥⇧⌘3** again. Fixed headers and footers appear only once. If you scroll too fast, CommandSnap asks you to go back a little. Leave the scroll bar out of the area, since it moves along with the content.
 
@@ -65,6 +67,9 @@ The default capture shortcuts are the same as those of the built-in macOS screen
 | R | Rectangle | O | Ellipse |
 
 - Double-click the image to go back to Select from any tool. While cropping, it applies the crop.
+- Lock the crop to a proportion in the bottom bar. It sticks to the edges and the center of the image; hold **⌘** to turn that off.
+- Over text, the highlighter takes the height of the line and follows it. Turn off **Fit to Text** in the bottom bar to use the thickness you chose.
+- Star a color in the palette to keep it in your favorites. Right-click any color to add or remove it.
 - Hold **Shift** while drawing for squares, circles and 45° angles.
 - In text, **Return** finishes and **Shift-Return** inserts a line break. Double-click with Select to edit it again.
 - Text comes in seven styles: plain, outlined, on a colored box, on a contrasting box, serif, monospaced and handwritten. Choose one in the bottom bar.
@@ -75,7 +80,7 @@ The default capture shortcuts are the same as those of the built-in macOS screen
 - Blur comes in three styles: soft, pixelated and a solid cover in the color you choose. Set the strength in the bottom bar; large text needs more. All of them discard what is underneath in the exported image.
 - The spotlight darkens everything around it. Add as many as you need, and set how dark it gets in the bottom bar.
 - Rotate with **⌘L** and **⌘R**, or flip the image from the bottom bar. Click the size next to it to resize the final image.
-- The background button, in the bottom bar, puts the capture over a gradient, a plain color, an image or nothing at all, with the margins, corners, shadow and proportions you choose.
+- The background button, in the bottom bar, puts the capture over a gradient, a plain color, an image or nothing at all, with the margins, corners, shadow and proportions you choose. **Center the content** evens out the space around what is in the capture, when its edges have a single color.
 - **⇧⌘S** saves an editable file, to continue later or on another Mac. It keeps the original image, including what you blurred or cropped, so share a regular image if any of that is private.
 - Right-click an item to move it up or down a layer. **Layers** lists them all, even the ones hidden behind others.
 - Zoom with the controls in the bottom bar, by pinching, or with **⌘ + scroll**. **⌘0** shows the actual size and **⌘9** fits the window.
@@ -93,9 +98,26 @@ The first time CommandSnap opens, and again after a macOS update, macOS prepares
 
 Choose **History…** from the menu bar menu, or press **⌘Y** in the editor, to see your captures by day. Filter them by kind, or search by app, window title, date or the text you added. Double-click to edit, drag into another app, or right-click to copy, save, pin, show in the Finder or delete.
 
+Recordings are there too: play them, trim them again or copy the file. The history keeps the original of each one, which takes up space; **Settings › General** shows how much.
+
 ## Thumbnail
 
 In **Settings › Thumbnail**, choose the side of the screen, the size and whether it closes on its own after a while. It waits while the pointer is over it, and pinned thumbnails never close by themselves. To close one yourself, swipe it off the screen with two fingers.
+
+Closed one too soon? Choose **Reopen Last Thumbnail** from the menu bar menu. **Hide Thumbnails** takes them all out of the way until you show them again or take another capture.
+
+## Record the screen
+
+Press **⇧⌘6**, adjust the area and click **Record Area**, or choose the entire screen or a window. In the same bar, choose MP4 or GIF, the microphone, the sound of the Mac, whether clicks are highlighted, whether desktop icons and widgets are hidden, and a timer.
+
+- While recording, pause, stop or discard from the small bar, which never shows up in the movie, or from the menu bar menu. The time is next to the menu bar icon. **⇧⌘6** also stops.
+- The same bar shows how loud the microphone and the sound of the Mac are, and warns you if nothing comes from the microphone for a few seconds.
+- The recording is saved to your screenshots folder as soon as you stop, and a thumbnail lets you play, copy or drag it into another app.
+- **Trim** cuts the start and the end, with the same controls as QuickTime Player. The saved file is updated, and what you cut isn't in it any more. You can trim again, or go back to the whole recording, for as long as it is in the history.
+- **Hide Notifications** keeps notifications out of recordings of the screen or an area. You still see them, and their sound can be recorded along with the sound of the Mac.
+- GIFs have no sound, 15 images per second and up to 960 pixels on their longest side.
+- In **Settings › Recording**, choose the resolution, 30 or 60 images per second, whether the pointer shows up, and the color, size and style of highlighted clicks. The largest size is 4096 × 2304.
+- If the app quits unexpectedly, what was recorded is recovered the next time it opens.
 
 ## Pin to the screen
 
@@ -104,6 +126,7 @@ Click **Pin Thumbnail** to keep the thumbnail on screen after you copy or save, 
 To keep the capture itself above other windows, click **Pin to Screen** in the editor. It doesn't take the focus from the app you're using.
 
 - Drag to move it. Scroll, pinch or drag an edge to resize it.
+- After you click it, the arrow keys move it one point at a time, or ten with **Shift**. Any other key gives the keyboard back to the app you're using.
 - Right-click for more: copy, save, edit, actual size and opacity.
 - Double-click to edit, and click the X to close. **Close Pinned Captures**, in the menu bar menu, closes them all.
 - **Let Clicks Through**, in the right-click menu, makes clicks reach whatever is behind the capture. To undo it, choose **Make Pinned Captures Clickable** from the menu bar menu.

@@ -18,6 +18,8 @@ public struct Backdrop: Codable, Sendable, Equatable {
     public var shadow: Double
     /// Proportions of the final image. `nil` follows the capture.
     public var ratio: AspectRatio?
+    /// Centers what is in the capture, instead of the capture itself. See `Balance.swift`.
+    public var isBalanced: Bool?
 
     public init(
         colors: [String] = [], imageName: String? = nil, padding: Double = 64, cornerRadius: Double = 12,

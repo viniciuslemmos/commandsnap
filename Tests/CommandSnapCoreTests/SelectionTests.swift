@@ -32,3 +32,14 @@ func lockedSelectionKeepsItsProportionsInsideTheScreen(handle: SelectionHandle, 
     #expect(Geometry.resize(start, to: CGSize(width: 5000, height: 300), in: bounds) == CGRect(x: -1000, y: 150, width: 1000, height: 300))
     #expect(Geometry.keep(CGRect(x: -100, y: 750, width: 300, height: 100), in: bounds) == CGRect(x: -300, y: 700, width: 300, height: 100))
 }
+
+@Test func carriesASelectionToASmallerScreen() {
+    let small = CGRect(x: -1000, y: 0, width: 1000, height: 600)
+    // Fits: only kept inside.
+    let area = Geometry.carry(CGRect(x: -100, y: 100, width: 300, height: 200), heldAt: CGPoint(x: -50, y: 150), into: small)
+    #expect(area == CGRect(x: -300, y: 100, width: 300, height: 200))
+    // Too large: smaller, with the same proportions.
+    let large = Geometry.carry(CGRect(x: -500, y: 0, width: 2000, height: 1000), heldAt: CGPoint(x: -10, y: 300), into: small)
+    #expect(large.size == CGSize(width: 1000, height: 500))
+    #expect(small.contains(large))
+}

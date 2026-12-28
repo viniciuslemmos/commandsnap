@@ -46,6 +46,29 @@
           }
         }
       }
+    },
+    "NSMicrophoneUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CommandSnap records your voice only when you turn on the microphone for a screen recording."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CommandSnap graba tu voz solo cuando activas el micrófono para una grabación de pantalla."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O CommandSnap grava sua voz só quando você liga o microfone em uma gravação de tela."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

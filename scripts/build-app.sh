@@ -85,8 +85,10 @@ if [[ -z "$identity" ]]; then
 fi
 if [[ -n "${TIMESTAMP:-}" ]]; then sign+=(--timestamp); else sign+=(--timestamp=none); fi
 # From the inside out: each signature covers the ones it contains.
-for item in "$framework/Versions/B/Autoupdate" "$framework/Versions/B/Updater.app" "$framework" "$app"; do
+for item in "$framework/Versions/B/Autoupdate" "$framework/Versions/B/Updater.app" "$framework"; do
     "${sign[@]}" --sign "$identity" "$item"
 done
+# The hardened runtime needs an entitlement to use the microphone.
+"${sign[@]}" --entitlements Resources/CommandSnap.entitlements --sign "$identity" "$app"
 codesign --verify --deep --strict "$app"
 echo "Done: $app"

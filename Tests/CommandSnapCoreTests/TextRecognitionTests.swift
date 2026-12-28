@@ -48,3 +48,11 @@ private func image(width: Int, height: Int, blocks: [CGRect]) -> CGImage {
     #expect(languages(["fr-CA"]) == ["fr-FR", "en-US", "pt-BR", "es-ES"])
     #expect(languages(["xx"]) == ["en-US", "pt-BR", "es-ES"])
 }
+
+@Test func placesLinesInTheWholeImage() {
+    // In the top-left quarter of the second part of an image, which is read from a canvas of 1280 × 720.
+    let line = TextRecognizer.place(
+        CGRect(x: 0.25, y: 0.5, width: 0.5, height: 0.25), in: CGRect(x: 1000, y: 700, width: 900, height: 500)
+    )
+    #expect(line == CGRect(x: 1320, y: 880, width: 640, height: 180))
+}

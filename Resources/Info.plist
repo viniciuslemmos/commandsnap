@@ -41,6 +41,7 @@
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>LSUIElement</key><true/>
 	<key>NSAccentColorName</key><string>AccentColor</string>
+	<key>NSMicrophoneUsageDescription</key><string>CommandSnap records your voice only when you turn on the microphone for a screen recording.</string>
 	<key>NSHumanReadableCopyright</key><string>Free software under the GPLv3 license.</string>
 	<key>UTExportedTypeDeclarations</key>
 	<array>

@@ -71,6 +71,17 @@ struct BackdropForm: View {
                     model.changeBackdrop(coalescing: "shadow") { $0.shadow = value / 100 }
                 }
                 GridRow {
+                    Text("Balance").fixedSize()
+                    Toggle("Center the content", isOn: Binding(
+                        get: { backdrop.isBalanced == true },
+                        set: { isOn in model.changeBackdrop { $0.isBalanced = isOn ? true : nil } }
+                    ))
+                    .toggleStyle(.checkbox)
+                    .fixedSize()
+                    .help("Evens out the space around what is in the capture, when its edges have a single color")
+                    .gridCellColumns(2)
+                }
+                GridRow {
                     Text("Proportion").fixedSize()
                     Picker("Proportion", selection: Binding(
                         get: { backdrop.ratio ?? .free },

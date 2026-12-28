@@ -101,6 +101,20 @@ extension Annotation {
     /// Thickness on the image: a highlighter has to cover a line of text.
     public var strokeWidth: Double { kind == .highlighter ? lineWidth * 3 + 5 : lineWidth }
 
+    /// Makes a highlighter that starts over a line of text as tall as the line, and centered on it.
+    public mutating func fit(toLine line: CGRect) {
+        // The box barely touches the letters; the slider goes from 1 to 30.
+        lineWidth = min(max((line.height * 1.15 - 5) / 3, 1), 30)
+        start.y = line.midY
+        end = start
+    }
+
+    /// Line of text under a point, if any.
+    public static func line(at point: CGPoint, in lines: [CGRect], tolerance: Double) -> CGRect? {
+        lines.filter { $0.insetBy(dx: -max(tolerance, $0.height), dy: -tolerance).contains(point) }
+            .min { abs($0.midY - point.y) < abs($1.midY - point.y) }
+    }
+
     /// Freehand drawing, with its corners smoothed out.
     var path: CGPath {
         let path = CGMutablePath(), points = (points ?? [start, end]).map(\.cgPoint)

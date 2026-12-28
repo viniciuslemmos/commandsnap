@@ -63,19 +63,7 @@ final class ScrollingCapture {
 
         let hosting = FirstMouseHostingView(rootView: AnyView(ScrollingBar(capture: self)))
         let bar = OverlayPanel(content: hosting)
-        let size = hosting.fittingSize, visible = screen.visibleFrame, gap: CGFloat = 14
-        var origin = CGPoint(x: selection.midX - size.width / 2, y: selection.minY - gap - size.height)
-        if origin.y < visible.minY { origin.y = selection.maxY + gap }
-        if origin.y + size.height > visible.maxY {
-            // No room above or below: beside it, or else over its bottom edge. It never shows up in the capture.
-            origin.y = max(selection.minY, visible.minY) + gap
-            if selection.maxX + gap + size.width <= visible.maxX {
-                origin.x = selection.maxX + gap
-            } else if selection.minX - gap - size.width >= visible.minX {
-                origin.x = selection.minX - gap - size.width
-            }
-        }
-        bar.setFrame(Geometry.keep(CGRect(origin: origin, size: size), in: visible), display: true)
+        bar.place(hosting.fittingSize, beside: selection, in: screen.visibleFrame)
         frame.orderFrontRegardless()
         bar.orderFrontRegardless()
         return [frame, bar]
@@ -125,12 +113,16 @@ struct ScrollingBar: View {
     }
 }
 
-/// Dims everything but the area being captured.
+/// Dims everything but the area being captured, and draws a border around it.
 final class ScrollingFrameView: NSView {
     private let selection: CGRect
+    private let dimming: CGFloat
+    private let color: NSColor
 
-    init(selection: CGRect) {
+    init(selection: CGRect, dimming: CGFloat = 0.25, color: NSColor = .controlAccentColor) {
         self.selection = selection
+        self.dimming = dimming
+        self.color = color
         super.init(frame: .zero)
     }
 
@@ -142,11 +134,11 @@ final class ScrollingFrameView: NSView {
         // Whole pixels and a small gap: nothing drawn here may touch the area.
         let rect = backingAlignedRect(window.convertFromScreen(selection), options: .alignAllEdgesOutward)
             .insetBy(dx: -2, dy: -2)
-        NSColor.black.withAlphaComponent(0.25).setFill()
+        NSColor.black.withAlphaComponent(dimming).setFill()
         bounds.fill()
         NSColor.clear.setFill()
         rect.fill(using: .copy)
-        NSColor.controlAccentColor.setStroke()
+        color.setStroke()
         let border = NSBezierPath(rect: rect.insetBy(dx: -1, dy: -1))
         border.lineWidth = 2
         border.stroke()

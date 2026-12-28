@@ -70,6 +70,31 @@ extension Geometry {
         )
     }
 
+    /// Pulls a point to the edges of `bounds` it is close to.
+    public static func snap(_ point: CGPoint, to bounds: CGRect, within distance: CGFloat) -> CGPoint {
+        CGPoint(
+            x: nearest(to: point.x, among: [bounds.minX, bounds.maxX], within: distance),
+            y: nearest(to: point.y, among: [bounds.minY, bounds.maxY], within: distance)
+        )
+    }
+
+    /// Pulls a rectangle being moved to the edges and the center of `bounds`.
+    public static func snap(_ rect: CGRect, to bounds: CGRect, within distance: CGFloat) -> CGRect {
+        CGRect(
+            x: nearest(
+                to: rect.minX, among: [bounds.minX, bounds.maxX - rect.width, bounds.midX - rect.width / 2], within: distance
+            ),
+            y: nearest(
+                to: rect.minY, among: [bounds.minY, bounds.maxY - rect.height, bounds.midY - rect.height / 2], within: distance
+            ),
+            width: rect.width, height: rect.height
+        )
+    }
+
+    private static func nearest(to value: CGFloat, among targets: [CGFloat], within distance: CGFloat) -> CGFloat {
+        targets.filter { abs($0 - value) <= distance }.min { abs($0 - value) < abs($1 - value) } ?? value
+    }
+
     /// Changes the size around the center, moving the rectangle only if needed to stay inside `bounds`.
     public static func resize(_ rect: CGRect, to size: CGSize, in bounds: CGRect) -> CGRect {
         let width = min(size.width, bounds.width), height = min(size.height, bounds.height)
@@ -85,6 +110,12 @@ extension Geometry {
             y: max(min(rect.minY, bounds.maxY - rect.height), bounds.minY),
             width: rect.width, height: rect.height
         )
+    }
+
+    /// Fits a rectangle being dragged in the screen the pointer is on, which may be smaller than the one it came from.
+    /// - Parameter point: where it is held, which stays under the pointer.
+    public static func carry(_ rect: CGRect, heldAt point: CGPoint, into bounds: CGRect) -> CGRect {
+        keep(resize(rect, to: fit(rect.size, within: bounds.size), around: point), in: bounds)
     }
 
     /// Largest rectangle with these proportions that fits in the current one, around its center.

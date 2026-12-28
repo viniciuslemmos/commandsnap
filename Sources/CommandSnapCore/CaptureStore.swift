@@ -11,6 +11,8 @@ public struct StoredCapture: Sendable, Equatable {
     }
 
     public var imageURL: URL { folder.appendingPathComponent(document.imageFileName) }
+    /// The original of a recording.
+    public var movieURL: URL { folder.appendingPathComponent("Recording.mov") }
 }
 
 /// Local history. Each capture is a folder with the original image and a `document.json`.
@@ -75,6 +77,38 @@ public actor CaptureStore {
         let url = folder.appendingPathComponent(capture.document.imageFileName)
         try imageData.write(to: url, options: .atomic)
         return url
+    }
+
+    // MARK: - Recordings
+
+    /// Adds a recording, moving its file to the history.
+    /// - Parameter poster: its first image.
+    public func save(_ document: CaptureDocument, poster: Data, movie: URL) throws -> StoredCapture {
+        let stored = try save(document, imageData: poster)
+        do {
+            try FileManager.default.moveItem(at: movie, to: stored.movieURL)
+        } catch {
+            try? FileManager.default.removeItem(at: stored.folder)
+            throw error
+        }
+        return stored
+    }
+
+    /// After trimming, which changes the first image too.
+    public nonisolated func update(_ recording: StoredCapture, poster: Data) throws {
+        try poster.write(to: recording.imageURL, options: .atomic)
+        try update(recording.document, in: recording.folder)
+    }
+
+    /// Space the history takes up, in bytes.
+    @concurrent
+    public nonisolated func size() async -> Int64 {
+        let files = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: [.totalFileAllocatedSizeKey])
+        var total: Int64 = 0
+        while let file = files?.nextObject() as? URL {
+            total += Int64((try? file.resourceValues(forKeys: [.totalFileAllocatedSizeKey]))?.totalFileAllocatedSize ?? 0)
+        }
+        return total
     }
 
     // MARK: - Added images

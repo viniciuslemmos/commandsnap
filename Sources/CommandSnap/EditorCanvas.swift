@@ -161,17 +161,18 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         case draw(Annotation)
         case move(Annotation, from: CGPoint)
         case resize(Annotation, Annotation.Handle)
-        case cropNew(from: CGPoint)
         case cropMove(CGRect, from: CGPoint)
-        case cropResize(Annotation, Annotation.Handle)
+        case cropResize(CGRect, SelectionHandle)
     }
 
     var onResize: (() -> Void)?
     private let model: EditorModel
     private var gesture: Gesture?
+    /// Line of text the highlighter is following.
+    private var highlightedLine: CGRect?
     /// What the backdrop depends on, so it isn't drawn again with every annotation.
     private struct BackdropKey: Equatable {
-        let backdrop: Backdrop, content: CGRect, orientation: Orientation?
+        let backdrop: Backdrop, content: CGRect, crop: Rect?, orientation: Orientation?
     }
     private var backdropCache: (key: BackdropKey, image: CGImage)?
     /// Number added by the last click.
@@ -244,16 +245,18 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             document.spotlightDimming = model.spotlightDimming
         }
         context.saveGState()
+        let (shown, base, origin) = model.drawing(of: document)
         if let backdrop = model.visibleBackdrop {
-            draw(backdrop, in: context)
+            draw(backdrop, base: base, origin: origin, in: context)
             context.addPath(backdrop.contentPath(in: model.contentRect))
             context.clip()
         } else {
             context.clip(to: bounds)
         }
-        AnnotationRenderer.draw(
-            document, base: model.base, images: model.images, in: context, hidden: editedText?.id
-        )
+        context.saveGState()
+        context.translateBy(x: origin.x, y: origin.y)
+        AnnotationRenderer.draw(shown, base: base, images: model.images, in: context, hidden: editedText?.id)
+        context.restoreGState()
         if let editedText, let textView {
             AnnotationRenderer.drawTextOutline(of: editedText, text: textView.string, in: context)
         }
@@ -266,11 +269,14 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         }
     }
 
-    private func draw(_ backdrop: Backdrop, in context: CGContext) {
-        let key = BackdropKey(backdrop: backdrop, content: model.contentRect, orientation: model.document.orientation)
+    /// - Parameter origin: where `base` starts in the coordinates of the original image.
+    private func draw(_ backdrop: Backdrop, base: CGImage, origin: CGPoint, in context: CGContext) {
+        let key = BackdropKey(
+            backdrop: backdrop, content: model.contentRect, crop: model.document.crop, orientation: model.document.orientation
+        )
         if backdropCache?.key != key {
             backdropCache = AnnotationRenderer.backdropImage(
-                backdrop, base: model.base, content: model.contentRect, scale: model.scale, images: model.images
+                backdrop, base: base, content: model.contentRect.offsetBy(dx: -origin.x, dy: -origin.y), scale: model.scale, images: model.images
             ).map { (key, $0) }
         }
         guard let image = backdropCache?.image else { return }
@@ -303,8 +309,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         let border = NSBezierPath(rect: crop)
         border.lineWidth = 1.5 / zoom
         border.stroke()
-        let shape = Self.cropShape(crop)
-        shape.handles.forEach { drawHandle(at: shape.position(of: $0)) }
+        SelectionHandle.all.forEach { drawHandle(at: $0.position(in: crop)) }
     }
 
     private func drawHandle(at point: CGPoint) {
@@ -372,7 +377,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         // Nothing shows over the backdrop, so drawings start at the edge of the capture and the others need a click inside.
         let content = model.contentRect
         if kind == .text || kind == .step, !content.contains(point) { return model.select(nil) }
-        let new = model.makeAnnotation(kind, at: CGPoint(
+        var new = model.makeAnnotation(kind, at: CGPoint(
             x: min(max(point.x, content.minX), content.maxX), y: min(max(point.y, content.minY), content.maxY)
         ))
         switch kind {
@@ -382,6 +387,12 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             clickedStep = new.id
         default:
             model.select(nil)
+            highlightedLine = nil
+            if kind == .highlighter, model.fitsHighlighter,
+               let line = Annotation.line(at: new.start.cgPoint, in: model.textLines ?? [], tolerance: tolerance / 2) {
+                new.fit(toLine: line)
+                highlightedLine = line
+            }
             gesture = .draw(new)
         }
     }
@@ -410,7 +421,11 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         switch gesture {
         case .draw(var item):
             let target = constrained ? Annotation.constrain(point, from: item.start.cgPoint, kind: item.kind) : point
-            if !item.isFreehand {
+            // Leaving the line goes on by hand, from where it was.
+            if let line = highlightedLine, abs(point.y - line.midY) > line.height * 1.5 { highlightedLine = nil }
+            if let line = highlightedLine {
+                item.straighten(to: CGPoint(x: point.x, y: line.midY))
+            } else if !item.isFreehand {
                 item.end = Point(target)
             } else if constrained {
                 item.straighten(to: target)
@@ -425,19 +440,17 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         case .resize(var item, let handle):
             item.move(handle, to: point)
             model.preview(item)
-        case .cropNew(let start):
-            let rect = Geometry.rect(from: start, to: clamp(point))
-            if rect.width >= 4, rect.height >= 4 { model.cropDraft = rect }
         case .cropMove(let rect, let start):
-            let full = model.fullRect
-            model.cropDraft = CGRect(
-                x: min(max(rect.minX + point.x - start.x, 0), full.width - rect.width),
-                y: min(max(rect.minY + point.y - start.y, 0), full.height - rect.height),
-                width: rect.width, height: rect.height
+            let moved = rect.offsetBy(dx: point.x - start.x, dy: point.y - start.y)
+            model.drawCrop(Geometry.keep(Geometry.snap(moved, to: model.fullRect, within: snapping(event)), in: model.fullRect))
+        case .cropResize(let rect, let handle):
+            // Shift makes a square, as with the other tools.
+            let ratio = model.cropRatio.value ?? (constrained ? 1 : nil)
+            let result = Geometry.resize(
+                rect, handle: handle, to: Geometry.snap(point, to: model.fullRect, within: snapping(event)), ratio: ratio,
+                in: model.fullRect
             )
-        case .cropResize(var shape, let handle):
-            shape.move(handle, to: clamp(point))
-            if shape.rect.width >= 4, shape.rect.height >= 4 { model.cropDraft = shape.rect }
+            if result.width >= 4, result.height >= 4 { model.drawCrop(result) }
         }
     }
 
@@ -465,22 +478,23 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         return LayerMenu.make(for: model)
     }
 
+    /// How close the crop has to be to the edges of the image to stick to them. Command turns it off.
+    private func snapping(_ event: NSEvent) -> CGFloat { event.modifierFlags.contains(.command) ? 0 : 8 / zoom }
+
     private func beginCrop(at point: CGPoint) {
         let current = model.cropDraft ?? model.fullRect
-        let shape = Self.cropShape(current)
-        if let handle = handle(of: shape, at: point) {
-            gesture = .cropResize(shape, handle)
+        // Corners first: they overlap the sides in small areas.
+        let handle = SelectionHandle.all.sorted { abs($0.x * $0.y) > abs($1.x * $1.y) }.first {
+            let position = $0.position(in: current)
+            return hypot(position.x - point.x, position.y - point.y) <= 9 / zoom
+        }
+        if let handle {
+            gesture = .cropResize(current, handle)
         } else if current != model.fullRect, current.contains(point) {
             gesture = .cropMove(current, from: point)
         } else {
-            gesture = .cropNew(from: clamp(point))
+            gesture = .cropResize(CGRect(origin: clamp(point), size: .zero), SelectionHandle(x: 1, y: 1))
         }
-    }
-
-    private static func cropShape(_ rect: CGRect) -> Annotation {
-        Annotation(
-            kind: .rectangle, start: Point(x: rect.minX, y: rect.minY), end: Point(x: rect.maxX, y: rect.maxY)
-        )
     }
 
     private func handle(of annotation: Annotation, at point: CGPoint) -> Annotation.Handle? {

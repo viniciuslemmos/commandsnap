@@ -7,7 +7,7 @@ import Foundation
 // That is why it depends on nothing else in the app, and why the names of the cases match `CaptureCommand`.
 
 enum CaptureAction: String, AppEnum {
-    case screen, area, window, lastArea, scrolling, options, text
+    case screen, area, window, lastArea, scrolling, options, text, record
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Capture"
     static let caseDisplayRepresentations: [CaptureAction: DisplayRepresentation] = [
@@ -18,6 +18,7 @@ enum CaptureAction: String, AppEnum {
         .scrolling: "Scrolling",
         .options: "With Options",
         .text: "Text or QR Code",
+        .record: "Screen Recording",
     ]
 }
 

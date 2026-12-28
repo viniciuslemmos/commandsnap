@@ -19,6 +19,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             String(localized: "Capture"), symbol: "camera.viewfinder", CaptureSettings(preferences: preferences)
         ))
         tabs.addTabViewItem(Self.tab(
+            String(localized: "Recording"), symbol: "record.circle", RecordingSettings(preferences: preferences)
+        ))
+        tabs.addTabViewItem(Self.tab(
             String(localized: "Thumbnail"), symbol: "photo.on.rectangle", ThumbnailSettings(preferences: preferences)
         ))
         tabs.addTabViewItem(Self.tab(
@@ -68,6 +71,7 @@ private struct GeneralSettings: View {
     @State private var loginStatus = SMAppService.mainApp.status
     /// Rebuilds the picker when the user declines a change.
     @State private var pickerVersion = 0
+    @State private var historySize = ""
 
     var body: some View {
         Form {
@@ -125,8 +129,9 @@ private struct GeneralSettings: View {
                     ForEach(Preferences.historyLimits, id: \.self) { Text("\($0) captures").tag($0) }
                 }
                 .id(pickerVersion)
+                LabeledContent("Space used") { Text(verbatim: historySize).monospacedDigit() }
             } footer: {
-                Text("The history stays on this Mac and lets you edit recent captures. Older ones are deleted automatically.")
+                Text("The history stays on this Mac and lets you edit recent captures. Older ones are deleted automatically. Recordings take up the most space.")
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -135,10 +140,12 @@ private struct GeneralSettings: View {
         .formStyle(.grouped)
         .frame(width: 500)
         .fixedSize(horizontal: false, vertical: true)
+        .task(id: pickerVersion) { historySize = await coordinator.historySize() }
         // The user may have changed it in System Settings.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             loginStatus = SMAppService.mainApp.status
             Updater.shared.refresh()
+            Task { historySize = await coordinator.historySize() }
         }
     }
 
@@ -199,6 +206,97 @@ private struct CaptureSettings: View {
                     Text("Add a shadow to windows")
                     Text("Only when there is no background, which has its own shadow.")
                 }
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 500)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// The mark as it will look, at half its size so the largest fits in the row.
+private struct ClickPreview: View {
+    let style: ClickStyle
+
+    var body: some View {
+        Canvas { context, size in
+            var style = style
+            style.radius /= 2
+            context.withCGContext { style.draw(at: CGPoint(x: size.width / 2, y: size.height / 2), in: $0) }
+        }
+        .frame(width: 60, height: 60)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct RecordingSettings: View {
+    @Bindable var preferences: Preferences
+
+    @ViewBuilder private var clickStyle: some View {
+        LabeledContent("Color") {
+            HStack(spacing: 12) {
+                ClickPreview(style: preferences.recording.clickStyle)
+                ColorButton(hex: (NSColor(cgColor: preferences.recording.clickStyle.color) ?? .controlAccentColor).hex) {
+                    preferences.recording.clickColorHex = $0
+                }
+                .frame(width: 36, height: 28)
+                if preferences.recording.clickColorHex != nil {
+                    Button("Use Accent Color") { preferences.recording.clickColorHex = nil }
+                }
+            }
+        }
+        LabeledContent("Size") {
+            HStack {
+                Slider(value: $preferences.recording.clickSize, in: ClickStyle.radii) { Text("Size") }
+                    .labelsHidden()
+                    .frame(width: 180)
+                Text(verbatim: "\(Int((preferences.recording.clickSize * 2).rounded())) pt")
+                    .monospacedDigit()
+                    .frame(width: 44, alignment: .trailing)
+            }
+        }
+        Picker("Style", selection: $preferences.recording.fillsClicks) {
+            Text("Filled").tag(true)
+            Text("Outline Only").tag(false)
+        }
+        Toggle("Animate when the button is released", isOn: $preferences.recording.animatesClicks)
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Resolution", selection: $preferences.recording.resolution) {
+                    Text("Original").tag(RecordingOptions.Resolution.full)
+                    Text(verbatim: "1080p").tag(RecordingOptions.Resolution.p1080)
+                    Text(verbatim: "720p").tag(RecordingOptions.Resolution.p720)
+                }
+                Picker(selection: $preferences.recording.frameRate) {
+                    ForEach(RecordingOptions.frameRates, id: \.self) { Text("\($0) per second").tag($0) }
+                } label: {
+                    Text("Images")
+                    Text("60 looks smoother, but takes up more space. GIFs always use 15.")
+                }
+            }
+            Section {
+                Toggle("Show the pointer", isOn: $preferences.recording.showsPointer)
+                Toggle(isOn: $preferences.recording.highlightsClicks) {
+                    Text("Highlight clicks")
+                    Text("A circle around the pointer, only in the recording.")
+                }
+                if preferences.recording.highlightsClicks { clickStyle }
+                Toggle(isOn: $preferences.recording.hidesNotifications) {
+                    Text("Hide notifications")
+                    Text("You still see them, but the recording doesn’t show them.")
+                }
+                Toggle(isOn: $preferences.recording.hidesDesktop) {
+                    Text("Hide desktop icons and widgets")
+                    Text("Only the wallpaper shows up in recordings of the screen or an area.")
+                }
+            } footer: {
+                Text("Recordings are saved to the same folder as your screenshots. The format and the sound are chosen before each one.")
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .formStyle(.grouped)

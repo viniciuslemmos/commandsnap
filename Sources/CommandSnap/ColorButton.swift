@@ -4,12 +4,13 @@ import SwiftUI
 /// Shows the current color and opens a palette right below it.
 /// The system color picker opens a separate window, and its compact version looks like a pop-up menu.
 struct ColorButton: NSViewRepresentable {
-    let model: EditorModel
+    let hex: String
+    let onChange: @MainActor (String) -> Void
 
-    func makeNSView(context: Context) -> ColorButtonView { ColorButtonView(model: model) }
+    func makeNSView(context: Context) -> ColorButtonView { ColorButtonView() }
 
     func updateNSView(_ view: ColorButtonView, context: Context) {
-        view.show(NSColor(hex: model.colorHex), isEnabled: context.environment.isEnabled)
+        view.show(hex, isEnabled: context.environment.isEnabled, onChange: onChange)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: ColorButtonView, context: Context) -> CGSize? {
@@ -19,16 +20,15 @@ struct ColorButton: NSViewRepresentable {
 
 /// Not an `NSButton`: in a toolbar, those ignore clicks near their edges and take the color out of their image.
 final class ColorButtonView: NSView, NSPopoverDelegate {
-    private let model: EditorModel
+    private var onChange: @MainActor (String) -> Void = { _ in }
     private let popover = NSPopover()
     private var closedAt = 0.0
-    private var color = NSColor.black
+    private var hex = "#000000"
     private var isEnabled = true
     private var isHovered = false { didSet { needsDisplay = true } }
     private var isPressed = false { didSet { needsDisplay = true } }
 
-    init(model: EditorModel) {
-        self.model = model
+    init() {
         super.init(frame: .zero)
         popover.behavior = .transient
         // While it fades out, clicks on the button would be ignored.
@@ -45,8 +45,9 @@ final class ColorButtonView: NSView, NSPopoverDelegate {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    func show(_ color: NSColor, isEnabled: Bool) {
-        self.color = color
+    func show(_ hex: String, isEnabled: Bool, onChange: @escaping @MainActor (String) -> Void) {
+        self.hex = hex
+        self.onChange = onChange
         self.isEnabled = isEnabled
         setAccessibilityEnabled(isEnabled)
         needsDisplay = true
@@ -61,7 +62,7 @@ final class ColorButtonView: NSView, NSPopoverDelegate {
         let circle = NSBezierPath(ovalIn: CGRect(
             x: bounds.midX - size / 2, y: bounds.midY - size / 2, width: size, height: size
         ))
-        color.withAlphaComponent(isEnabled ? 1 : 0.3).setFill()
+        NSColor(hex: hex).withAlphaComponent(isEnabled ? 1 : 0.3).setFill()
         circle.fill()
         // Keeps black and white visible over any toolbar.
         (isEnabled ? NSColor.secondaryLabelColor : .quaternaryLabelColor).setStroke()
@@ -97,7 +98,7 @@ final class ColorButtonView: NSView, NSPopoverDelegate {
         // Clicking the button already closed the palette, which must not open again.
         guard ProcessInfo.processInfo.systemUptime - closedAt > 0.3 else { return }
         popover.contentViewController = NSHostingController(
-            rootView: ColorPalette(model: model) { [weak self] in self?.popover.close() }
+            rootView: ColorPalette(color: hex, onChange: onChange) { [weak self] in self?.popover.close() }
         )
         popover.show(relativeTo: bounds, of: self, preferredEdge: .minY)
     }
@@ -106,9 +107,14 @@ final class ColorButtonView: NSView, NSPopoverDelegate {
 }
 
 struct ColorPalette: View {
-    let model: EditorModel
+    let onChange: @MainActor (String) -> Void
     let close: () -> Void
+    @State private var color: String
     @State private var code: String
+    private let preferences: Preferences
+
+    /// As many as there are colors in a row.
+    private static let columns = Array(repeating: GridItem(.fixed(22), spacing: 6), count: 10)
 
     /// The system colors people reach for most.
     static let main = [
@@ -122,10 +128,19 @@ struct ColorPalette: View {
         return hues + [NSColor(white: 0.85 - Double(row) * 0.17, alpha: 1).hex]
     }
 
-    init(model: EditorModel, close: @escaping () -> Void) {
-        self.model = model
+    init(
+        color: String, preferences: Preferences = .shared, onChange: @escaping @MainActor (String) -> Void, close: @escaping () -> Void
+    ) {
+        self.preferences = preferences
+        self.onChange = onChange
         self.close = close
-        _code = State(initialValue: model.colorHex)
+        _color = State(initialValue: color)
+        _code = State(initialValue: color)
+    }
+
+    private func choose(_ hex: String) {
+        color = hex
+        onChange(hex)
     }
 
     var body: some View {
@@ -136,12 +151,26 @@ struct ColorPalette: View {
                     GridRow { ForEach(row, id: \.self) { cell($0, in: RoundedRectangle(cornerRadius: 5)) } }
                 }
             }
+            if !preferences.favoriteColors.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Favorites").font(.subheadline).foregroundStyle(.secondary)
+                    LazyVGrid(columns: Self.columns, spacing: 6) {
+                        ForEach(preferences.favoriteColors, id: \.self) { cell($0, in: Circle()) }
+                    }
+                }
+            }
             HStack {
                 TextField("Color Code", text: $code)
                     .textFieldStyle(.roundedBorder)
                     .monospaced()
-                    .onChange(of: code) { if let hex = Self.hex(from: code) { model.setColor(hex) } }
+                    .onChange(of: code) { if let hex = Self.hex(from: code) { choose(hex) } }
                     .onSubmit(close)
+                Button(
+                    isFavorite(color) ? "Remove from Favorites" : "Add to Favorites",
+                    systemImage: isFavorite(color) ? "star.fill" : "star"
+                ) { preferences.toggleFavorite(color) }
+                    .labelStyle(.iconOnly)
+                    .help(isFavorite(color) ? "Remove from Favorites" : "Add to Favorites")
                 Button("Pick from Screen", systemImage: "eyedropper", action: pickFromScreen)
                     .labelStyle(.iconOnly)
                     .help("Pick from Screen")
@@ -151,9 +180,11 @@ struct ColorPalette: View {
         .fixedSize()
     }
 
+    private func isFavorite(_ hex: String) -> Bool { preferences.favoriteColors.contains(hex) }
+
     private func cell(_ hex: String, in shape: some InsettableShape) -> some View {
         Button {
-            model.setColor(hex)
+            choose(hex)
             close()
         } label: {
             shape
@@ -161,21 +192,24 @@ struct ColorPalette: View {
                 .overlay { shape.strokeBorder(.secondary.opacity(0.4), lineWidth: 0.5) }
                 .frame(width: 22, height: 22)
                 .overlay {
-                    if hex == model.colorHex { shape.inset(by: -3).strokeBorder(.tint, lineWidth: 2) }
+                    if hex == color { shape.inset(by: -3).strokeBorder(.tint, lineWidth: 2) }
                 }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: hex))
-        .accessibilityAddTraits(hex == model.colorHex ? .isSelected : [])
+        .accessibilityAddTraits(hex == color ? .isSelected : [])
+        .contextMenu {
+            Button(isFavorite(hex) ? "Remove from Favorites" : "Add to Favorites") { preferences.toggleFavorite(hex) }
+        }
     }
 
     private func pickFromScreen() {
         close()
-        NSColorSampler().show { color in
+        NSColorSampler().show { [onChange] color in
             // Always called on the main thread, though it isn't declared that way.
             MainActor.assumeIsolated {
-                if let color { model.setColor(color.hex) }
+                if let color { onChange(color.hex) }
             }
         }
     }

@@ -156,7 +156,7 @@ struct EditorView: View {
                 .labelStyle(.iconOnly)
             }
             ToolbarItemGroup(placement: .primaryAction) {
-                ColorButton(model: model)
+                ColorButton(hex: model.colorHex, onChange: { model.setColor($0) })
                     .frame(width: 36, height: 28)
                     .help("Color")
                     .disabled(!model.usesColor)
@@ -214,7 +214,15 @@ struct EditorView: View {
         if model.tool == .crop {
             HStack {
                 Text("Drag to choose the area")
-                Button("Entire Image") { model.cropDraft = model.fullRect }
+                Picker("Proportion", selection: Binding(get: { model.cropRatio }, set: { model.setCropRatio($0) })) {
+                    ForEach(AspectRatio.allCases, id: \.self) { ratio in
+                        Text(ratio == .free ? String(localized: "Free") : ratio.rawValue).tag(ratio)
+                    }
+                }
+                .labelsHidden()
+                .fixedSize()
+                .help("Proportion")
+                Button("Entire Image") { model.cropWholeImage() }
                     .disabled(model.cropDraft == model.fullRect)
                 Button("Cancel", action: model.cancelCrop)
                 Button("Crop", action: model.finishCrop).buttonStyle(.borderedProminent)
@@ -256,6 +264,14 @@ struct EditorView: View {
         HStack(spacing: 8) {
             if let kind = model.styledKind {
                 if kind.hasThickness { thickness }
+                if kind == .highlighter, model.selection == nil {
+                    Toggle("Fit to Text", systemImage: "text.line.first.and.arrowtriangle.forward", isOn: Binding(
+                        get: { model.fitsHighlighter }, set: { model.setFitsHighlighter($0) }
+                    ))
+                    .toggleStyle(.button)
+                    .labelStyle(.titleAndIcon)
+                    .help("Over text, the highlighter takes the height of the line and follows it")
+                }
                 if kind == .spotlight {
                     intensity(
                         model.spotlightDimming, in: 0.2...0.9, help: "How much spotlights darken what is around them",

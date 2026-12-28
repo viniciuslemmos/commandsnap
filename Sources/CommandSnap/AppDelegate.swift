@@ -15,7 +15,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var recentItem: NSMenuItem?
     private var closePinsItem: NSMenuItem?
     private var clickablePinsItem: NSMenuItem?
+    private var reopenItem: NSMenuItem?
+    private var hideItem: NSMenuItem?
     private var updatesItem: NSMenuItem?
+    private var pauseItem: NSMenuItem?
+    private var discardItem: NSMenuItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installStatusItem()
@@ -29,6 +33,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         recording.onActiveChange = { [weak self] active in
             if active { self?.hotKeys.unregisterAll() } else { self?.installHotKeys() }
         }
+        coordinator.onRecordingChange = { [weak self] in self?.showRecording() }
+        coordinator.recoverRecordings()
         TextCopier.shared.prepare()
         Updater.shared.start()
         updatesItem?.isHidden = !Updater.shared.isAvailable
@@ -54,6 +60,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.representedObject = command.rawValue
             commandItems[command] = item
         }
+        pauseItem = addItem(String(localized: "Pause Recording"), symbol: "pause", action: #selector(pauseRecording), to: menu)
+        discardItem = addItem(
+            String(localized: "Discard Recording"), symbol: "trash", action: #selector(discardRecording), to: menu
+        )
         shortcutsItem = addItem(
             String(localized: "Free Up macOS Shortcuts…"), symbol: "keyboard", action: #selector(explainShortcuts), to: menu
         )
@@ -62,6 +72,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             String(localized: "Edit Recent Capture"), symbol: "pencil.tip.crop.circle", action: nil, to: menu
         )
         addItem(String(localized: "Open Image…"), symbol: "photo", action: #selector(openFiles), to: menu)
+        reopenItem = addItem(
+            String(localized: "Reopen Last Thumbnail"), symbol: "arrow.uturn.backward", action: #selector(reopenThumbnail), to: menu
+        )
+        hideItem = addItem(String(localized: "Hide Thumbnails"), symbol: "eye.slash", action: #selector(toggleThumbnails), to: menu)
         clickablePinsItem = addItem(
             String(localized: "Make Pinned Captures Clickable"), symbol: "cursorarrow", action: #selector(makePinsClickable), to: menu
         )
@@ -85,6 +99,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return menu
     }
 
+    /// Shows the time next to the icon, since the controls can be on another screen.
+    private func showRecording() {
+        let session = coordinator.recording
+        statusItem?.length = session == nil ? NSStatusItem.squareLength : NSStatusItem.variableLength
+        guard let button = statusItem?.button else { return }
+        button.imagePosition = session == nil ? .imageOnly : .imageLeading
+        button.font = .monospacedDigitSystemFont(ofSize: 0, weight: .regular)
+        button.title = session.map { RecordingSession.time($0.elapsed) } ?? ""
+    }
+
+    @objc private func pauseRecording() { coordinator.recording?.togglePause() }
+    @objc private func discardRecording() { coordinator.recording?.discard() }
+
+    /// A recording going on is saved first.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard coordinator.recording != nil else { return .terminateNow }
+        coordinator.endRecording { sender.reply(toApplicationShouldTerminate: true) }
+        return .terminateLater
+    }
+
     @discardableResult
     private func addItem(_ title: String, symbol: String, action: Selector?, to menu: NSMenu) -> NSMenuItem {
         let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
@@ -96,7 +130,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         guard menu == statusItem?.menu else { return }
         // Items that only make sense in some situations.
+        let recording = coordinator.recording
+        commandItems[.record]?.title = recording == nil ? CaptureCommand.record.title : String(localized: "Stop Recording")
+        commandItems[.record]?.image = NSImage(
+            systemSymbolName: recording == nil ? CaptureCommand.record.symbol : "stop.circle", accessibilityDescription: nil
+        )
+        pauseItem?.isHidden = recording == nil
+        pauseItem?.title = recording?.state == .paused ? String(localized: "Resume Recording") : String(localized: "Pause Recording")
+        discardItem?.isHidden = recording == nil
         shortcutsItem?.isHidden = SystemShortcuts.conflicts.isEmpty
+        reopenItem?.isHidden = !coordinator.canReopenThumbnail
+        hideItem?.isHidden = !coordinator.hasThumbnails
+        hideItem?.title = coordinator.hidesThumbnails ? String(localized: "Show Thumbnails") : String(localized: "Hide Thumbnails")
+        hideItem?.image = NSImage(
+            systemSymbolName: coordinator.hidesThumbnails ? "eye" : "eye.slash", accessibilityDescription: nil
+        )
         closePinsItem?.isHidden = !coordinator.hasPins
         clickablePinsItem?.isHidden = !coordinator.hasClickThroughPins
 
@@ -118,6 +166,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         coordinator.edit(coordinator.recent[sender.tag])
     }
 
+    @objc private func reopenThumbnail() { coordinator.reopenThumbnail() }
+    @objc private func toggleThumbnails() { coordinator.toggleThumbnails() }
     @objc private func makePinsClickable() { coordinator.makePinsClickable() }
     @objc func openFiles() { coordinator.open(CaptureFiles.choose()) }
     func application(_ application: NSApplication, open urls: [URL]) { coordinator.open(urls.filter(\.isFileURL)) }

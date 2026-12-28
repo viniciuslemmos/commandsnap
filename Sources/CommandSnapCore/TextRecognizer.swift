@@ -17,9 +17,31 @@ public enum TextRecognizer {
         for tile in ImageTiler.tiles(of: image, maxWidth: Int(tile.width), maxHeight: Int(tile.height)) {
             try Task.checkCancellation()
             guard let part = image.cropping(to: tile), let canvas = canvas(with: part) else { continue }
-            lines += try recognize(canvas, languages: languages)
+            lines += try recognize(canvas, languages: languages).map(\.text)
         }
         return lines.joined(separator: "\n")
+    }
+
+    /// Where each line of text is, in pixels and with a top-left origin.
+    @concurrent
+    public static func lines(in image: CGImage, languages: [String]) async throws -> [CGRect] {
+        var lines: [CGRect] = []
+        for tile in ImageTiler.tiles(of: image, maxWidth: Int(tile.width), maxHeight: Int(tile.height)) {
+            try Task.checkCancellation()
+            guard let part = image.cropping(to: tile), let canvas = canvas(with: part) else { continue }
+            lines += try recognize(canvas, languages: languages).map { place($0.box, in: tile) }
+        }
+        return lines
+    }
+
+    /// - Parameters:
+    ///   - box: from 0 to 1 in the canvas, with a bottom-left origin.
+    ///   - part: what the canvas shows, from its top-left corner.
+    static func place(_ box: CGRect, in part: CGRect) -> CGRect {
+        CGRect(
+            x: part.minX + box.minX * tile.width, y: part.minY + (1 - box.maxY) * tile.height,
+            width: box.width * tile.width, height: box.height * tile.height
+        )
     }
 
     /// Reads a small sample, which makes macOS compile and cache its model for this app.
@@ -41,7 +63,8 @@ public enum TextRecognizer {
         return result
     }
 
-    private static func recognize(_ image: CGImage, languages: [String]) throws -> [String] {
+    /// - Returns: each line and its place, from 0 to 1 and with a bottom-left origin.
+    private static func recognize(_ image: CGImage, languages: [String]) throws -> [(text: String, box: CGRect)] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
@@ -50,7 +73,9 @@ public enum TextRecognizer {
             preferred: languages, supported: try request.supportedRecognitionLanguages()
         )
         try VNImageRequestHandler(cgImage: image).perform([request])
-        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+        return (request.results ?? []).compactMap { line in
+            line.topCandidates(1).first.map { ($0.string, line.boundingBox) }
+        }
     }
 
     /// Every part goes on a canvas of the same size: macOS compiles its model again for each new image size,

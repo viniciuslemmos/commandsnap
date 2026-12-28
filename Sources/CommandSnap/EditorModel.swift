@@ -95,6 +95,10 @@ final class EditorModel {
         didSet {
             if document.orientation != oldValue.orientation {
                 base = AnnotationRenderer.turned(original, document.orientation) ?? original
+                textLinesTask?.cancel()
+                textLinesTask = nil
+                textLines = nil
+                findTextLines()
             }
         }
     }
@@ -113,6 +117,14 @@ final class EditorModel {
     /// Whether the form with the final size is open.
     var isResizing = false
     var isChoosingBackdrop = false
+    private(set) var fitsHighlighter: Bool
+    /// Proportions the crop is locked to.
+    private(set) var cropRatio = AspectRatio.free
+    /// What the user drew, so trying several proportions doesn't keep shrinking it.
+    @ObservationIgnored private var cropBeforeRatio: CGRect?
+    /// Lines of text of the capture, for the highlighter; `nil` until they are found.
+    @ObservationIgnored private(set) var textLines: [CGRect]?
+    @ObservationIgnored private var textLinesTask: Task<Void, Never>?
     /// Crop being adjusted; only takes effect once applied.
     var cropDraft: CGRect? { didSet { onChange?() } }
     var status: String?
@@ -153,6 +165,7 @@ final class EditorModel {
         textStyle = style.textStyle ?? .plain
         blurStyle = style.blurStyle ?? .soft
         blurIntensity = style.blurIntensity ?? EditorStyle.defaultBlurIntensity
+        fitsHighlighter = style.fitsHighlighter ?? true
         lastSpotlightDimming = style.spotlightDimming ?? CaptureDocument.defaultSpotlightDimming
         document = capture.document
         folder = capture.folder
@@ -162,6 +175,7 @@ final class EditorModel {
         self.store = store
         self.preferences = preferences
         lineWidth = max(lineWidth, minimumLineWidth)
+        findTextLines()
     }
 
     var scale: Double { document.metadata.scale }
@@ -169,10 +183,39 @@ final class EditorModel {
         CGRect(x: 0, y: 0, width: Double(base.width) / scale, height: Double(base.height) / scale)
     }
     /// Part of the image visible in the editor. Shows the whole image while cropping.
-    var contentRect: CGRect { tool == .crop ? fullRect : document.crop?.cgRect ?? fullRect }
+    /// With a balanced backdrop, it also reaches beyond the crop.
+    var contentRect: CGRect { tool == .crop ? fullRect : balancedArea ?? document.crop?.cgRect ?? fullRect }
     /// The same, with its backdrop, which extends beyond the image.
     var visibleRect: CGRect { visibleBackdrop?.frame(around: contentRect, scale: scale) ?? contentRect }
     var visibleBackdrop: Backdrop? { tool == .crop ? nil : document.backdrop }
+
+    private struct BalanceKey: Equatable { let crop: Rect?, orientation: Orientation? }
+    @ObservationIgnored private var marginsCache: (key: BalanceKey, margins: CaptureMargins?)?
+    @ObservationIgnored private var balancedCache: (key: BalanceKey, area: CGRect, image: CGImage)?
+
+    /// Visible area that leaves the content in the middle of the backdrop, if the user wants that.
+    private var balancedArea: CGRect? {
+        guard document.backdrop?.isBalanced == true else { return nil }
+        let key = BalanceKey(crop: document.crop, orientation: document.orientation)
+        if marginsCache?.key != key { marginsCache = (key, AnnotationRenderer.margins(of: document, base: base)) }
+        guard let margins = marginsCache?.margins else { return nil }
+        var document = document
+        // The capture stays still under an annotation being dragged.
+        if let gestureStart { document.annotations = gestureStart.annotations }
+        return document.balancedArea(margins, base: CGSize(width: base.width, height: base.height))
+    }
+
+    /// What the canvas has to draw, and where, in the coordinates of the original image.
+    func drawing(of document: CaptureDocument) -> (document: CaptureDocument, base: CGImage, origin: CGPoint) {
+        guard tool != .crop, let area = balancedArea else { return (document, base, .zero) }
+        let key = BalanceKey(crop: document.crop, orientation: document.orientation)
+        if balancedCache?.key != key || balancedCache?.area != area {
+            balancedCache = AnnotationRenderer.balancedBase(document, base: base, area: area).map { (key, area, $0) }
+        }
+        guard let image = balancedCache?.image else { return (document, base, .zero) }
+        return (document.balanced(in: area), image, area.origin)
+    }
+
     var selection: Annotation? { document.annotations.first { $0.id == selectionID } }
 
     /// Called by the canvas during layout, so the change is published afterwards.
@@ -192,6 +235,9 @@ final class EditorModel {
             preferences.editorStyle.tool = newTool
             useLastStyle(for: kind)
         }
+        cropRatio = .free
+        cropBeforeRatio = nil
+        findTextLines()
         cropDraft = newTool == .crop ? document.crop?.cgRect ?? fullRect : nil
         onChange?()
     }
@@ -343,6 +389,26 @@ final class EditorModel {
         }
     }
 
+    func setFitsHighlighter(_ fits: Bool) {
+        fitsHighlighter = fits
+        preferences.editorStyle.fitsHighlighter = fits
+        findTextLines()
+    }
+
+    /// Takes a moment, so it starts as soon as the highlighter is chosen.
+    private func findTextLines() {
+        guard tool == .highlighter, fitsHighlighter, textLines == nil, textLinesTask == nil else { return }
+        let image = base, scale = scale
+        textLinesTask = Task { [weak self] in
+            // Without them, the highlighter uses the chosen thickness.
+            let lines = (try? await TextRecognizer.lines(in: image, languages: Locale.preferredLanguages)) ?? []
+            guard !Task.isCancelled else { return }
+            self?.textLines = lines.map {
+                CGRect(x: $0.minX / scale, y: $0.minY / scale, width: $0.width / scale, height: $0.height / scale)
+            }
+        }
+    }
+
     /// How much spotlights darken what is around them.
     var spotlightDimming: Double {
         document.annotations.contains { $0.kind == .spotlight }
@@ -469,6 +535,7 @@ final class EditorModel {
     /// Once the editor closes, undo can no longer bring back deleted images.
     func close() {
         commitPendingText?()
+        textLinesTask?.cancel()
         if tool == .crop { applyCropDraft() }
         store.removeUnusedImages(for: document, in: folder)
     }
@@ -495,6 +562,7 @@ final class EditorModel {
         registerUndo(to: start, name: name)
         lastCoalescingKey = nil
         persist()
+        onChange?()
     }
 
     private func registerUndo(to previous: CaptureDocument, name: String) {
@@ -539,6 +607,25 @@ final class EditorModel {
         let rect = Geometry.alignToPixels(draft, scale: scale).intersection(fullRect)
         guard rect.width >= 1, rect.height >= 1 else { return }
         perform(String(localized: "Crop")) { $0.crop = rect == fullRect ? nil : Rect(rect) }
+    }
+
+    /// Locks the crop to some proportions, fitting it in what the user had drawn.
+    func setCropRatio(_ ratio: AspectRatio) {
+        let drawn = cropBeforeRatio ?? cropDraft ?? fullRect
+        cropBeforeRatio = drawn
+        cropRatio = ratio
+        cropDraft = ratio.value.map { Geometry.fit(drawn, ratio: $0) } ?? drawn
+    }
+
+    /// Set by dragging, unlike the ones that come from choosing proportions.
+    func drawCrop(_ rect: CGRect) {
+        cropBeforeRatio = nil
+        cropDraft = rect
+    }
+
+    func cropWholeImage() {
+        cropRatio = .free
+        drawCrop(fullRect)
     }
 
     func finishCrop() { choose(.select) }

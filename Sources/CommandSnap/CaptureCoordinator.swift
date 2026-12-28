@@ -9,6 +9,13 @@ final class CaptureCoordinator {
     private let pins = PinPresenter()
     private var isCapturing = false
     private var scrolling: ScrollingCapture?
+    /// The one going on, if any.
+    private(set) var recording: RecordingSession?
+    private let recordingWindows = RecordingWindows()
+    /// When a recording starts, changes or ends.
+    var onRecordingChange: (() -> Void)?
+    /// Called once the recording going on is saved, such as to quit the app after it.
+    private var onRecordingEnd: (() -> Void)?
     /// Most recent captures, to reopen in the editor.
     private(set) var recent: [StoredCapture] = []
     private let history = HistoryModel()
@@ -20,7 +27,9 @@ final class CaptureCoordinator {
         pin: { [weak self] in self?.pin($0) },
         delete: { [weak self] in self?.delete($0) },
         refresh: { [weak self] in self?.refreshRecent() },
-        file: { [store] in try? store.finalFile(of: $0) },
+        trim: { [weak self] in self?.open($0, trimming: true) },
+        reveal: { [weak self] in self?.reveal($0) },
+        file: { [weak self] in self?.file(of: $0) },
         preview: { [weak self] in await self?.previews.preview(of: $0) }
     ))
 
@@ -32,6 +41,8 @@ final class CaptureCoordinator {
     }
 
     func start(_ command: CaptureCommand) {
+        // The same shortcut starts and stops a recording.
+        if command == .record, let recording { return recording.finish() }
         // Ignore repeated shortcuts while a selection is in progress.
         guard !isCapturing else {
             // The same shortcut starts and finishes a scrolling capture.
@@ -50,9 +61,13 @@ final class CaptureCoordinator {
         }
     }
 
+    /// Space the history takes up, ready to be shown.
+    func historySize() async -> String { await store.size().formatted(.byteCount(style: .file)) }
+
     func clearHistory() {
         thumbnails.closeAll()
         editors.closeAll()
+        recordingWindows.closeAll()
         Task {
             defer { refreshRecent() }
             do {
@@ -92,6 +107,7 @@ final class CaptureCoordinator {
     }
 
     func edit(_ capture: StoredCapture, selectingText: Bool = false) {
+        if capture.document.recording != nil { return open(capture, trimming: false) }
         // An unedited thumbnail would be out of date from here on.
         thumbnails.close(capture.document.id)
         // Reload the document: it may have been edited after it was listed.
@@ -137,6 +153,12 @@ final class CaptureCoordinator {
         }
     }
 
+    var hasThumbnails: Bool { !thumbnails.isEmpty }
+    var canReopenThumbnail: Bool { thumbnails.canReopen }
+    var hidesThumbnails: Bool { thumbnails.isHidden }
+    func reopenThumbnail() { thumbnails.reopenLast() }
+    func toggleThumbnails() { thumbnails.setHidden(!thumbnails.isHidden) }
+
     var hasPins: Bool { !pins.isEmpty || thumbnails.hasPinned }
     var hasClickThroughPins: Bool { pins.hasClickThrough }
     func makePinsClickable() { pins.restoreClicks() }
@@ -167,7 +189,7 @@ final class CaptureCoordinator {
     private func refreshRecent() {
         Task {
             let all = (try? await store.all()) ?? []
-            recent = Array(all.prefix(10))
+            recent = Array(all.lazy.filter { $0.document.recording == nil }.prefix(10))
             history.captures = all
         }
     }
@@ -190,6 +212,14 @@ final class CaptureCoordinator {
     }
 
     private func copy(_ capture: StoredCapture) {
+        if capture.document.recording != nil {
+            return withFile(of: capture, orShow: String(localized: "Couldn’t copy")) { file in
+                guard Clipboard.copy(file: file) else {
+                    return Alerts.show(title: String(localized: "Couldn’t copy"), message: String(localized: "Try again."))
+                }
+                NoticePresenter.shared.show(.init(title: String(localized: "Copied"), symbol: "checkmark.circle.fill"))
+            }
+        }
         Task {
             await withFinalImage(of: capture, orShow: String(localized: "Couldn’t copy")) { _, _, data in
                 guard Clipboard.copy(png: data) else {
@@ -203,7 +233,7 @@ final class CaptureCoordinator {
     private func save(_ captures: [StoredCapture]) {
         Task {
             var saved = 0
-            for capture in captures {
+            for capture in captures where capture.document.recording == nil {
                 await withFinalImage(of: capture, orShow: String(localized: "Couldn’t save")) { capture, _, data in
                     _ = try AppFolders.save(png: data, named: capture.document.imageFileName)
                     saved += 1
@@ -235,6 +265,7 @@ final class CaptureCoordinator {
                 for capture in captures {
                     thumbnails.close(capture.document.id)
                     editors.close(capture.document.id)
+                    recordingWindows.close(capture.document.id)
                     try await store.remove(capture)
                 }
             } catch {
@@ -268,7 +299,204 @@ final class CaptureCoordinator {
             try await captureWithOptions()
         case .text:
             try await copyText()
+        case .record:
+            try await record()
         }
+    }
+
+    // MARK: - Recording
+
+    /// Returns as soon as it is recording, so captures can be taken meanwhile.
+    private func record() async throws {
+        let preferences = Preferences.shared, options = CaptureOptions(purpose: .recording)
+        guard let target = await recordingTarget(options) else { return }
+        if preferences.recording.usesMicrophone, preferences.recording.format != .gif, !(await Microphone.isAllowed()) {
+            guard MicrophonePermission.explain() else { return }
+            preferences.recording.usesMicrophone = false
+        }
+        guard await Countdown.run(seconds: options.delay, on: target.screen) else { return }
+
+        let file = try Recording.newFile(), date = Date(), settings = preferences.recording
+        let session = RecordingSession(target: target, options: settings, file: file)
+        let source = source(of: target)
+        session.onChange = { [weak self] in self?.onRecordingChange?() }
+        recording = session
+        onRecordingChange?()
+        await withCheckedContinuation { started in
+            Task {
+                await finishRecording(session, file: file, date: date, source: source, format: settings.format) {
+                    started.resume()
+                }
+            }
+        }
+    }
+
+    private func recordingTarget(_ options: CaptureOptions) async -> RecordingTarget? {
+        switch await options.run() {
+        case .area(let region, let displayID):
+            Preferences.shared.lastArea = LastArea(region: Rect(region), displayID: displayID)
+            return .area(region, displayID)
+        case .screen(let displayID): return .screen(displayID)
+        case .window:
+            switch await SelectionOverlay(mode: .window).run() {
+            case .window(let window): return .window(window)
+            case .area(let region, let displayID): return .area(region, displayID)
+            case nil: return nil
+            }
+        case .scrolling, .text, nil: return nil
+        }
+    }
+
+    private func source(of target: RecordingTarget) -> CaptureSource? {
+        switch target {
+        case .window(let window): return WindowFinder.source(for: window)
+        case .area(let region, _):
+            let center = CGPoint(x: region.midX, y: region.midY)
+            return WindowFinder.visibleWindows().first { $0.frame.contains(center) }.map(WindowFinder.source(for:))
+        case .screen: return nil
+        }
+    }
+
+    private func finishRecording(
+        _ session: RecordingSession, file: URL, date: Date, source: CaptureSource?, format: RecordingFormat, onStart: () -> Void
+    ) async {
+        defer {
+            recording = nil
+            onRecordingChange?()
+            onRecordingEnd?()
+            onRecordingEnd = nil
+        }
+        var failure: Error?
+        do {
+            guard try await session.run(onStart: onStart) else {
+                try? FileManager.default.removeItem(at: file)
+                return
+            }
+            failure = session.failure
+        } catch {
+            // What was written until then can usually still be saved.
+            failure = error
+        }
+        await save(file, date: date, source: source, format: format, failure: failure)
+    }
+
+    /// - Parameter failure: why the recording stopped early, if it did.
+    private func save(_ file: URL, date: Date, source: CaptureSource?, format: RecordingFormat, failure: Error?) async {
+        guard FileManager.default.fileExists(atPath: file.path) else {
+            return Alerts.show(
+                title: String(localized: "Couldn’t record"), message: (failure ?? RecordingError.failed).localizedDescription
+            )
+        }
+        NoticePresenter.shared.show(.init(title: String(localized: "Preparing the recording…")), for: nil)
+        do {
+            let recording = try await Recording.save(file, date: date, source: source, as: format, store: store)
+            NoticePresenter.shared.hide()
+            show(recording)
+            refreshRecent()
+            if let failure {
+                Alerts.show(
+                    title: String(localized: "The recording stopped early"),
+                    message: String(localized: "What was recorded until then is saved. Reason: \(failure.localizedDescription)")
+                )
+            }
+        } catch {
+            NoticePresenter.shared.hide()
+            Alerts.show(
+                title: String(localized: "Couldn’t save the recording"),
+                message: (failure ?? error).localizedDescription
+            )
+        }
+    }
+
+    private func show(_ recording: Recording) {
+        thumbnails.show(recording) { [weak self] in self?.open(recording, trimming: $0) }
+    }
+
+    private func open(_ recording: Recording, trimming: Bool) {
+        recordingWindows.open(recording, trimming: trimming) { [weak self] in self?.trim(recording, to: $0) }
+    }
+
+    /// Opens one from the history.
+    private func open(_ capture: StoredCapture, trimming: Bool) {
+        guard let recording = recording(for: capture), FileManager.default.fileExists(atPath: recording.original.path) else {
+            return Alerts.show(
+                title: String(localized: "Couldn’t open the recording"), message: CocoaError(.fileNoSuchFile).localizedDescription
+            )
+        }
+        open(recording, trimming: trimming)
+    }
+
+    /// The same one its thumbnail and its window use, so what is trimmed in one place shows up in the others.
+    private func recording(for capture: StoredCapture) -> Recording? {
+        let id = capture.document.id
+        return thumbnails.recording(id) ?? recordingWindows.recording(id) ?? Recording(store.reload(capture), store: store)
+    }
+
+    private func withFile(of capture: StoredCapture, orShow title: String, _ body: @escaping (URL) -> Void) {
+        Task {
+            do {
+                guard let recording = recording(for: capture) else { throw CocoaError(.fileReadCorruptFile) }
+                body(try await recording.existingFile())
+            } catch {
+                Alerts.show(title: title, message: error.localizedDescription)
+            }
+        }
+    }
+
+    /// Recordings show the file saved to the user's folder; captures, the original in the history.
+    private func reveal(_ captures: [StoredCapture]) {
+        let images = captures.filter { $0.document.recording == nil }.map(\.imageURL)
+        if !images.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(images) }
+        for capture in captures where capture.document.recording != nil {
+            withFile(of: capture, orShow: String(localized: "Couldn’t open the recording")) {
+                NSWorkspace.shared.activateFileViewerSelecting([$0])
+            }
+        }
+    }
+
+    /// To drag into other apps.
+    private func file(of capture: StoredCapture) -> URL? {
+        guard capture.document.recording != nil else { return try? store.finalFile(of: capture) }
+        let file = recording(for: capture)?.file
+        // Dragging can't wait for a new copy.
+        return file.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil } ?? capture.movieURL
+    }
+
+    private func trim(_ recording: Recording, to range: ClosedRange<Double>) {
+        Task {
+            NoticePresenter.shared.show(.init(title: String(localized: "Preparing the recording…")), for: nil)
+            do {
+                try await recording.trim(to: range)
+                NoticePresenter.shared.hide()
+                show(recording)
+                refreshRecent()
+            } catch {
+                NoticePresenter.shared.hide()
+                Alerts.show(title: String(localized: "Couldn’t trim the recording"), message: error.localizedDescription)
+            }
+        }
+    }
+
+    /// Saves what was left if the app quit unexpectedly during a recording.
+    func recoverRecordings() {
+        Task {
+            for (file, date) in Recording.interrupted() {
+                guard let recording = try? await Recording.save(file, date: date, source: nil, as: .mp4, store: store) else { continue }
+                show(recording)
+                refreshRecent()
+                NoticePresenter.shared.show(.init(
+                    title: String(localized: "Recording recovered"), detail: AppFolders.savedMessage,
+                    symbol: "checkmark.circle.fill"
+                ), for: .seconds(6))
+            }
+        }
+    }
+
+    /// Stops the recording and waits until it is saved.
+    func endRecording(then action: @escaping () -> Void) {
+        guard let recording else { return action() }
+        onRecordingEnd = action
+        recording.finish()
     }
 
     /// What the displays show right now, if the user wants the screen to stay still while selecting.

@@ -13,7 +13,11 @@ enum CaptureChoice {
 /// An area that can be adjusted before capturing, with a bar for its size, proportions and timer.
 @Observable
 final class CaptureOptions {
+    enum Purpose { case capture, recording }
+
     static let delays = [0, 3, 5, 10]
+
+    let purpose: Purpose
 
     /// In global AppKit coordinates.
     private(set) var selection: CGRect
@@ -25,27 +29,34 @@ final class CaptureOptions {
             refresh()
         }
     }
-    var delay: Int { didSet { preferences.captureDelay = delay } }
+    var delay: Int { didSet {
+        if purpose == .recording { preferences.recording.delay = delay } else { preferences.captureDelay = delay }
+    } }
     @ObservationIgnored fileprivate let images: [CGDirectDisplayID: CapturedImage]
-    @ObservationIgnored private let preferences: Preferences
+    @ObservationIgnored fileprivate let preferences: Preferences
     @ObservationIgnored private var panels: [NSPanel] = []
     @ObservationIgnored private var bar: NSPanel?
     @ObservationIgnored private var completion: ((CaptureChoice?) -> Void)?
 
     /// - Parameter images: what each display was showing, if the screen is to be frozen.
-    init(images: [CGDirectDisplayID: CapturedImage] = [:], preferences: Preferences = .shared) {
+    init(
+        purpose: Purpose = .capture, images: [CGDirectDisplayID: CapturedImage] = [:], preferences: Preferences = .shared
+    ) {
+        self.purpose = purpose
         self.images = images
         self.preferences = preferences
         let ratio = preferences.selectionRatio
         self.ratio = ratio
-        delay = preferences.captureDelay
+        delay = purpose == .recording ? preferences.recording.delay : preferences.captureDelay
+        // Where the user is looking, even if the last area was on another screen.
+        let screen = NSScreen.underPointer ?? NSScreen.screens[0]
+        self.screen = screen
         let area: CGRect
-        if let last = preferences.lastArea, let screen = last.screen {
-            self.screen = screen
-            area = Geometry.flip(last.region.cgRect, primaryScreenHeight: NSScreen.primaryHeight)
+        if let last = preferences.lastArea, let old = last.screen {
+            let rect = Geometry.flip(last.region.cgRect, primaryScreenHeight: NSScreen.primaryHeight)
+            let size = Geometry.fit(rect.size, within: screen.frame.size)
+            area = old == screen ? rect : Geometry.move(CGRect(origin: rect.origin, size: size), from: old.frame, to: screen.frame)
         } else {
-            let screen = NSScreen.underPointer ?? NSScreen.screens[0]
-            self.screen = screen
             area = screen.frame.insetBy(dx: screen.frame.width / 4, dy: screen.frame.height / 4)
         }
         selection = ratio.value.map { Geometry.fit(area, ratio: $0) } ?? area
@@ -113,7 +124,11 @@ final class CaptureOptions {
     }
 
     /// Hidden while dragging, so it doesn't cover what is being selected.
-    func setAdjusting(_ isAdjusting: Bool) { bar?.alphaValue = isAdjusting ? 0 : 1 }
+    func setAdjusting(_ isAdjusting: Bool) {
+        bar?.alphaValue = isAdjusting ? 0 : 1
+        // Clicking a panel brings it to the front, where it would take the clicks meant for the bar.
+        if !isAdjusting { bar?.orderFrontRegardless() }
+    }
 
     private func placeBar() {
         guard let bar, let content = bar.contentView else { return }
@@ -135,11 +150,13 @@ final class CaptureOptions {
             panel.orderFrontRegardless()
             panels.append(panel)
         }
-        let bar = OverlayPanel(content: FirstMouseHostingView(rootView: AnyView(OptionsBar(options: self))))
+        let bar = OverlayPanel(content: FirstMouseHostingView(rootView: purpose == .recording
+            ? AnyView(RecordingOptionsBar(options: self, preferences: preferences)) : AnyView(OptionsBar(options: self))))
         self.bar = bar
         placeBar()
-        bar.orderFrontRegardless()
         (panels.first { $0.screen == screen } ?? panels.first)?.makeKey()
+        // Last, to stay above the panels.
+        bar.orderFrontRegardless()
     }
 }
 
@@ -148,24 +165,7 @@ private struct OptionsBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            HStack(spacing: 4) {
-                size("Width", \.width) { options.setPixels(width: $0) }
-                Text(verbatim: "×").foregroundStyle(.secondary)
-                size("Height", \.height) { options.setPixels(height: $0) }
-            }
-            Picker("Proportions", selection: $options.ratio) {
-                Text("Free").tag(AspectRatio.free)
-                Divider()
-                ForEach(AspectRatio.allCases.filter { $0 != .free }, id: \.self) { Text(verbatim: $0.rawValue).tag($0) }
-            }
-            .help("Proportions")
-            Picker("Timer", selection: $options.delay) {
-                Label("No Timer", systemImage: "timer").tag(0)
-                ForEach(CaptureOptions.delays.filter { $0 > 0 }, id: \.self) { seconds in
-                    Label("\(seconds) seconds", systemImage: "timer").tag(seconds)
-                }
-            }
-            .help("Timer")
+            AreaControls(options: options)
             Divider().frame(height: 20)
             HStack(spacing: 4) {
                 Button("Scrolling Capture", systemImage: CaptureCommand.scrolling.symbol) { options.capture(scrolling: true) }
@@ -190,6 +190,33 @@ private struct OptionsBar: View {
         .onExitCommand { options.finish(nil) }
     }
 
+}
+
+/// Size, proportions and timer.
+private struct AreaControls: View {
+    @Bindable var options: CaptureOptions
+
+    var body: some View {
+        HStack(spacing: 4) {
+            size("Width", \.width) { options.setPixels(width: $0) }
+            Text(verbatim: "×").foregroundStyle(.secondary)
+            size("Height", \.height) { options.setPixels(height: $0) }
+        }
+        Picker("Proportions", selection: $options.ratio) {
+            Text("Free").tag(AspectRatio.free)
+            Divider()
+            ForEach(AspectRatio.allCases.filter { $0 != .free }, id: \.self) { Text(verbatim: $0.rawValue).tag($0) }
+        }
+        .help("Proportions")
+        Picker("Timer", selection: $options.delay) {
+            Label("No Timer", systemImage: "timer").tag(0)
+            ForEach(CaptureOptions.delays.filter { $0 > 0 }, id: \.self) { seconds in
+                Label("\(seconds) seconds", systemImage: "timer").tag(seconds)
+            }
+        }
+        .help("Timer")
+    }
+
     private func size(
         _ title: LocalizedStringKey, _ side: KeyPath<CGSize, CGFloat>, set: @escaping @MainActor @Sendable (Double) -> Void
     ) -> some View {
@@ -200,6 +227,77 @@ private struct OptionsBar: View {
             .multilineTextAlignment(.trailing)
             .frame(width: 56)
             .help(title)
+    }
+}
+
+private struct RecordingOptionsBar: View {
+    let options: CaptureOptions
+    @Bindable var preferences: Preferences
+    @State private var microphones = Microphone.available
+
+    /// Both choices in one menu: whether to use a microphone, and which one.
+    private var microphone: Binding<String> {
+        Binding(
+            get: { preferences.recording.usesMicrophone ? preferences.recording.microphoneID ?? "default" : "none" },
+            set: {
+                preferences.recording.usesMicrophone = $0 != "none"
+                if $0 != "none" { preferences.recording.microphoneID = $0 == "default" ? nil : $0 }
+            }
+        )
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                AreaControls(options: options)
+                Picker("Format", selection: $preferences.recording.format) {
+                    Text(verbatim: "MP4").tag(RecordingFormat.mp4)
+                    Text(verbatim: "GIF").tag(RecordingFormat.gif)
+                }
+                .help("Format")
+                Picker("Microphone", selection: microphone) {
+                    Label("No Microphone", systemImage: "mic.slash").tag("none")
+                    Divider()
+                    Label("Default Microphone", systemImage: "mic").tag("default")
+                    ForEach(microphones) { Label($0.name, systemImage: "mic").tag($0.id) }
+                }
+                .frame(width: 210)
+                .disabled(preferences.recording.format == .gif)
+                .help(preferences.recording.format == .gif ? "GIFs have no sound" : "Microphone")
+            }
+            HStack(spacing: 10) {
+                HStack(spacing: 4) {
+                    Toggle("Sound of the Mac", systemImage: "speaker.wave.2", isOn: $preferences.recording.recordsSystemAudio)
+                        .disabled(preferences.recording.format == .gif)
+                        .help(preferences.recording.format == .gif ? "GIFs have no sound" : "Sound of the Mac")
+                    Toggle("Highlight Clicks", systemImage: "cursorarrow.click.2", isOn: $preferences.recording.highlightsClicks)
+                        .help("Highlight Clicks")
+                    Toggle("Hide Notifications", systemImage: "bell.slash", isOn: $preferences.recording.hidesNotifications)
+                        .help("Hide Notifications")
+                    Toggle("Hide Desktop Icons and Widgets", systemImage: "menubar.dock.rectangle", isOn: $preferences.recording.hidesDesktop)
+                        .help("Hide Desktop Icons and Widgets")
+                }
+                .toggleStyle(.button)
+                .labelStyle(.iconOnly)
+                Divider().frame(height: 20)
+                HStack(spacing: 4) {
+                    Button("Record Entire Screen", systemImage: CaptureCommand.screen.symbol, action: options.captureScreen)
+                        .help("Record Entire Screen")
+                    Button("Record Window", systemImage: CaptureCommand.window.symbol) { options.finish(.window) }
+                        .help("Record Window")
+                }
+                .labelStyle(.iconOnly)
+                Spacer(minLength: 10)
+                Button("Cancel") { options.finish(nil) }
+                Button("Record Area") { options.capture() }.buttonStyle(.borderedProminent)
+            }
+        }
+        .labelsHidden()
+        .pickerStyle(.menu)
+        .fixedSize()
+        .padding(12)
+        .modifier(SystemPanelBackground())
+        .onExitCommand { options.finish(nil) }
     }
 }
 
@@ -221,7 +319,9 @@ final class OptionsView: NSView {
         addTrackingArea(NSTrackingArea(
             rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseMoved, .cursorUpdate], owner: self
         ))
-        setAccessibilityLabel(String(localized: "Area to capture. Drag to adjust it; Return captures and Esc cancels."))
+        setAccessibilityLabel(options.purpose == .recording
+            ? String(localized: "Area to record. Drag to adjust it; Return records and Esc cancels.")
+            : String(localized: "Area to capture. Drag to adjust it; Return captures and Esc cancels."))
     }
 
     @available(*, unavailable)
@@ -276,18 +376,19 @@ final class OptionsView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        let point = global(event), bounds = screen.frame
+        let point = global(event)
         switch gesture {
         case .resize(let rect, let handle):
             // Shift makes a square, like in the editor.
             let ratio = options.ratio.value ?? (event.modifierFlags.contains(.shift) ? 1 : nil)
-            let result = Geometry.resize(rect, handle: handle, to: point, ratio: ratio, in: bounds)
+            let result = Geometry.resize(rect, handle: handle, to: point, ratio: ratio, in: screen.frame)
             // A click that barely moves keeps the current selection.
             if result.width >= 3, result.height >= 3 { options.select(result, on: screen) }
         case .move(let rect, let start):
-            options.select(
-                Geometry.keep(rect.offsetBy(dx: point.x - start.x, dy: point.y - start.y), in: bounds), on: screen
-            )
+            // Follows the pointer to other screens.
+            let target = NSScreen.screens.first { NSMouseInRect(point, $0.frame, false) } ?? options.screen
+            let moved = rect.offsetBy(dx: point.x - start.x, dy: point.y - start.y)
+            options.select(Geometry.carry(moved, heldAt: point, into: target.frame), on: target)
         case nil:
             return
         }
@@ -295,6 +396,12 @@ final class OptionsView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        // A click on another screen, without drawing anything, brings the area there.
+        if case .resize = gesture, options.screen != screen {
+            let size = Geometry.fit(options.selection.size, within: screen.frame.size), point = global(event)
+            let rect = CGRect(x: point.x - size.width / 2, y: point.y - size.height / 2, width: size.width, height: size.height)
+            options.select(Geometry.keep(rect, in: screen.frame), on: screen)
+        }
         gesture = nil
         options.setAdjusting(false)
         updateCursor(event)

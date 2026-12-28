@@ -12,6 +12,9 @@ public enum AnnotationRenderer {
     public static func render(
         _ document: CaptureDocument, base: CGImage, images: [String: CGImage] = [:]
     ) throws -> CGImage {
+        if let balanced = balanced(document, base: base) {
+            return try render(balanced.document, base: balanced.base, images: images)
+        }
         let scale = document.metadata.scale
         let baseSize = CGSize(width: base.width, height: base.height)
         let output = document.outputArea(base: baseSize)

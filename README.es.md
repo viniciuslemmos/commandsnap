@@ -18,6 +18,7 @@
 - Captura de toda la pantalla, un área o una ventana
 - Atajos globales y menú en la barra de menús
 - Capturas fijadas en la pantalla, flotando sobre las demás ventanas
+- Grabación de la pantalla, una ventana o un área en MP4 o GIF, con el micrófono y el sonido del Mac, sin marca de agua ni límite de tiempo
 - Copia de texto de cualquier parte de la pantalla, leído en el propio Mac con el reconocimiento de texto de Apple
 - Miniatura flotante para editar, copiar, guardar o arrastrar a otra app
 - Editor con flechas, líneas, formas, texto, numeración, desenfoque y recorte
@@ -38,12 +39,13 @@
 | ⌥⇧⌘4 | Capturar de nuevo el área anterior |
 | ⌥⇧⌘5 | Capturar con opciones |
 | ⇧⌘2 | Copiar el texto o el código QR de un área |
+| ⇧⌘6 | Grabar la pantalla; púlsalo de nuevo para detener |
 
 Puedes cambiarlos en **Ajustes… › Atajos**, en el menú de la barra de menús.
 
 Durante la selección, **Espacio** alterna entre área y ventana, y **Esc** cancela. Para capturar la ventana resaltada, haz clic en ella o pulsa **Intro**.
 
-**Capturar con opciones** abre un área que puedes mover y redimensionar antes de capturar, con el tamaño exacto en píxeles, proporciones fijas (como 16:9) y un temporizador de 3, 5 o 10 segundos. Recuerda tu última área.
+**Capturar con opciones** abre un área que puedes mover y redimensionar antes de capturar, con el tamaño exacto en píxeles, proporciones fijas (como 16:9) y un temporizador de 3, 5 o 10 segundos. Se abre en la pantalla donde está el puntero y recuerda tu última área. Para usar otra pantalla, arrastra el área hasta ella o haz clic en ella.
 
 **Capturar con desplazamiento** convierte una página, conversación o tabla larga en una sola imagen. Elige el área, desplázate hacia abajo o a la derecha a tu ritmo y haz clic en **Listo** o pulsa **⌥⇧⌘3** de nuevo. Los encabezados y pies fijos aparecen una sola vez. Si te desplazas demasiado rápido, CommandSnap te pide que retrocedas un poco. Deja la barra de desplazamiento fuera del área, porque se mueve con el contenido.
 
@@ -65,6 +67,9 @@ Los atajos predeterminados de captura son los mismos de las capturas nativas de 
 | R | Rectángulo | O | Elipse |
 
 - Haz doble clic en la imagen para volver a Seleccionar desde cualquier herramienta. Al recortar, aplica el recorte.
+- Bloquea la proporción del recorte en la barra inferior. Se ajusta a los bordes y al centro de la imagen; mantén pulsada **⌘** para desactivarlo.
+- Sobre un texto, el resaltador toma la altura de la línea y la sigue. Desactiva **Ajustar al texto** en la barra inferior para usar el grosor elegido.
+- Marca la estrella en la paleta para guardar un color en favoritos. Haz clic derecho en cualquier color para añadirlo o eliminarlo.
 - Mantén pulsada **Mayúsculas** al dibujar para obtener cuadrados, círculos y ángulos de 45°.
 - En el texto, **Intro** termina y **Mayúsculas + Intro** inserta un salto de línea. Haz doble clic con Seleccionar para volver a editarlo.
 - El texto tiene siete estilos: simple, con contorno, en un recuadro de color, en un recuadro de contraste, con serifa, monoespaciado y manuscrito. Elige uno en la barra inferior.
@@ -75,7 +80,7 @@ Los atajos predeterminados de captura son los mismos de las capturas nativas de 
 - El desenfoque tiene tres estilos: suave, pixelado y franja sólida del color que elijas. Ajusta la intensidad en la barra inferior; el texto grande necesita más. Todos descartan lo que hay debajo en la imagen exportada.
 - El foco oscurece todo lo que lo rodea. Añade tantos como necesites y ajusta la intensidad en la barra inferior.
 - Gira con **⌘L** y **⌘R**, o refleja la imagen desde la barra inferior. Haz clic en el tamaño, al lado, para cambiar el de la imagen final.
-- El botón de fondo, en la barra inferior, coloca la captura sobre un degradado, un color, una imagen o nada, con los márgenes, las esquinas, la sombra y la proporción que elijas.
+- El botón de fondo, en la barra inferior, coloca la captura sobre un degradado, un color, una imagen o nada, con los márgenes, las esquinas, la sombra y la proporción que elijas. **Centrar el contenido** iguala el espacio alrededor de lo que hay en la captura, cuando sus bordes son de un solo color.
 - **⇧⌘S** guarda un archivo editable, para continuar más tarde o en otro Mac. Conserva la imagen original, incluso lo que desenfocaste o recortaste; si hay algo privado, comparte una imagen normal.
 - Haz clic derecho en un elemento para subirlo o bajarlo de capa. **Capas** los muestra todos, incluso los que están ocultos detrás de otros.
 - Usa el zoom con los controles de la barra inferior, con el gesto de pellizcar o con **⌘ + desplazamiento**. **⌘0** muestra el tamaño real y **⌘9** ajusta a la ventana.
@@ -93,9 +98,26 @@ La primera vez que se abre CommandSnap, y de nuevo tras una actualización de ma
 
 Elige **Historial…** en el menú de la barra de menús, o pulsa **⌘Y** en el editor, para ver tus capturas por día. Fíltralas por tipo o busca por app, título de la ventana, fecha o el texto que añadiste. Haz doble clic para editar, arrastra a otra app o usa el botón derecho para copiar, guardar, fijar, mostrar en el Finder o eliminar.
 
+Las grabaciones también están ahí: reprodúcelas, acórtalas de nuevo o copia el archivo. El historial guarda el original de cada una, lo que ocupa espacio; **Ajustes › General** muestra cuánto.
+
 ## Miniatura
 
 En **Ajustes › Miniatura**, elige el lado de la pantalla, el tamaño y si se cierra sola después de un tiempo. Espera mientras el puntero esté encima, y las miniaturas fijadas nunca se cierran solas. Para cerrar una, deslízala fuera de la pantalla con dos dedos.
+
+¿Cerraste una antes de tiempo? Elige **Reabrir la última miniatura** en el menú de la barra de menús. **Ocultar miniaturas** las aparta todas hasta que las muestres de nuevo o hagas otra captura.
+
+## Grabar la pantalla
+
+Pulsa **⇧⌘6**, ajusta el área y haz clic en **Grabar área**, o elige toda la pantalla o una ventana. En la misma barra, elige MP4 o GIF, el micrófono, el sonido del Mac, si se destacan los clics, si se ocultan los iconos y widgets del escritorio y un temporizador.
+
+- Durante la grabación, pausa, detén o descarta desde la barra pequeña, que nunca aparece en el video, o desde el menú de la barra de menús. El tiempo está junto al icono de la barra de menús. **⇧⌘6** también la detiene.
+- La misma barra muestra el nivel del micrófono y del sonido del Mac, y avisa si no llega nada del micrófono durante unos segundos.
+- La grabación se guarda en la carpeta de capturas en cuanto la detienes, y una miniatura permite reproducirla, copiarla o arrastrarla a otra app.
+- **Acortar** quita el principio y el final, con los mismos controles de QuickTime Player. El archivo guardado se actualiza, y lo que quitaste ya no está en él. Puedes volver a acortarla, o recuperar la grabación completa, mientras esté en el historial.
+- **Ocultar notificaciones** deja las notificaciones fuera de las grabaciones de la pantalla o de un área. Tú las sigues viendo, y su sonido puede grabarse junto con el del Mac.
+- Los GIF no tienen sonido, usan 15 imágenes por segundo y hasta 960 píxeles en su lado mayor.
+- En **Ajustes › Grabación**, elige la resolución, 30 o 60 imágenes por segundo, si aparece el puntero y el color, el tamaño y el estilo de los clics destacados. El tamaño máximo es 4096 × 2304.
+- Si la app se cierra de forma inesperada, lo grabado se recupera la próxima vez que se abra.
 
 ## Fijar en la pantalla
 
@@ -104,6 +126,7 @@ Haz clic en **Fijar miniatura** para mantener la miniatura en la pantalla despu�
 Para mantener la propia captura por encima de las demás ventanas, haz clic en **Fijar en la pantalla** en el editor. No le quita el foco a la app que estás usando.
 
 - Arrastra para moverla. Desplázate, pellizca o arrastra un borde para cambiar el tamaño.
+- Después de hacer clic en ella, las flechas la mueven un punto cada vez, o diez con **Mayúsculas**. Cualquier otra tecla devuelve el teclado a la app que estás usando.
 - Haz clic con el botón derecho para copiar, guardar, editar, ver en tamaño real o cambiar la opacidad.
 - Con doble clic se edita, y la X la cierra. **Cerrar capturas fijadas**, en el menú de la barra de menús, las cierra todas.
 - **Dejar pasar los clics**, en el menú del botón derecho, hace que los clics lleguen a lo que hay detrás de la captura. Para deshacerlo, elige **Hacer clicables las capturas fijadas** en el menú de la barra de menús.

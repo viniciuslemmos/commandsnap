@@ -35,6 +35,11 @@ enum Clipboard {
         return NSPasteboard.general.setString(text, forType: .string)
     }
 
+    static func copy(file: URL) -> Bool {
+        NSPasteboard.general.clearContents()
+        return NSPasteboard.general.writeObjects([file as NSURL])
+    }
+
     static func copy(png data: Data) -> Bool {
         let item = NSPasteboardItem()
         item.setData(data, forType: .png)
@@ -86,6 +91,25 @@ enum ScreenPermission {
               let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
         else { return }
         NSWorkspace.shared.open(url)
+    }
+}
+
+enum MicrophonePermission {
+    /// Returns whether to record without it.
+    static func explain() -> Bool {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "CommandSnap can’t use the microphone")
+        alert.informativeText = String(localized: "Turn it on in System Settings › Privacy & Security › Microphone.")
+        alert.addButton(withTitle: String(localized: "Open Settings"))
+        alert.addButton(withTitle: String(localized: "Record Without It"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        NSApp.activate()
+        let answer = alert.runModal()
+        if answer == .alertFirstButtonReturn,
+           let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
+            NSWorkspace.shared.open(url)
+        }
+        return answer == .alertSecondButtonReturn
     }
 }
 

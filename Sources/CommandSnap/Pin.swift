@@ -52,8 +52,11 @@ final class PinPresenter {
     }
 }
 
-/// Never takes the keyboard focus from the app in use.
+/// Never activates CommandSnap. It has the keyboard only after a click, until a key it doesn't use is pressed.
 final class PinPanel: NSPanel {
+    fileprivate var usesKeyboard = false
+    override var canBecomeKey: Bool { usesKeyboard }
+
     init(contentView: NSView, frame: CGRect) {
         super.init(
             contentRect: frame, styleMask: [.borderless, .nonactivatingPanel, .resizable],
@@ -66,7 +69,6 @@ final class PinPanel: NSPanel {
         hasShadow = true
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
-        becomesKeyOnlyIfNeeded = true
         animationBehavior = .utilityWindow
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         contentAspectRatio = frame.size
@@ -134,7 +136,55 @@ final class PinView: NSView {
     override func mouseExited(with event: NSEvent) { closeButton.isHidden = true }
 
     override func mouseDown(with event: NSEvent) {
-        if event.clickCount == 2 { onEdit?() } else { window?.performDrag(with: event) }
+        guard event.clickCount < 2 else {
+            onEdit?()
+            return
+        }
+        takeKeyboard()
+        window?.performDrag(with: event)
+    }
+
+    // MARK: - Keyboard
+
+    override var acceptsFirstResponder: Bool { true }
+
+    private func takeKeyboard() {
+        guard let panel = window as? PinPanel else { return }
+        panel.usesKeyboard = true
+        panel.makeKey()
+        panel.makeFirstResponder(self)
+    }
+
+    /// Gives it back to the app in use, which macOS only does once the panel leaves the screen.
+    private func returnKeyboard() {
+        guard let panel = window as? PinPanel, panel.isKeyWindow else { return }
+        panel.usesKeyboard = false
+        panel.animationBehavior = .none
+        panel.orderOut(nil)
+        panel.orderFrontRegardless()
+        panel.animationBehavior = .utilityWindow
+    }
+
+    /// The arrow keys move it one point at a time, or ten with Shift.
+    override func keyDown(with event: NSEvent) {
+        let step: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
+        switch event.keyCode {
+        case 123: move(-step, 0)
+        case 124: move(step, 0)
+        case 125: move(0, -step)
+        case 126: move(0, step)
+        default: returnKeyboard()
+        }
+    }
+
+    private func move(_ dx: CGFloat, _ dy: CGFloat) {
+        guard let window else { return }
+        let origin = CGPoint(x: window.frame.minX + dx, y: window.frame.minY + dy)
+        // Part of it always stays within reach.
+        let size = window.frame.size
+        let frame = CGRect(origin: origin, size: size).insetBy(dx: min(16, size.width / 4), dy: min(16, size.height / 4))
+        guard NSScreen.screens.contains(where: { $0.frame.intersects(frame) }) else { return }
+        window.setFrameOrigin(origin)
     }
 
     // MARK: - Size

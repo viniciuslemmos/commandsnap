@@ -3,7 +3,7 @@ import CommandSnapCore
 import SwiftUI
 
 extension CaptureKind {
-    static let filters: [CaptureKind] = [.area, .window, .screen, .scrolling, .file]
+    static let filters: [CaptureKind] = [.area, .window, .screen, .scrolling, .recording, .file]
 
     var title: String {
         switch self {
@@ -11,6 +11,7 @@ extension CaptureKind {
         case .window: String(localized: "Window")
         case .screen: String(localized: "Screen")
         case .scrolling: String(localized: "Scrolling")
+        case .recording: String(localized: "Recording")
         case .file: String(localized: "File")
         }
     }
@@ -21,6 +22,7 @@ extension CaptureKind {
         case .window: CaptureCommand.window.symbol
         case .screen: CaptureCommand.screen.symbol
         case .scrolling: CaptureCommand.scrolling.symbol
+        case .recording: CaptureCommand.record.symbol
         case .file: "photo"
         }
     }
@@ -63,6 +65,9 @@ struct HistoryActions {
     var pin: (StoredCapture) -> Void
     var delete: ([StoredCapture]) -> Void
     var refresh: () -> Void
+    /// Only for recordings.
+    var trim: (StoredCapture) -> Void
+    var reveal: ([StoredCapture]) -> Void
     /// File to drag into other apps.
     var file: (StoredCapture) -> URL?
     var preview: (StoredCapture) async -> NSImage?
@@ -83,7 +88,7 @@ final class HistoryWindowController: NSWindowController, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         super.init(window: window)
         window.delegate = self
-        window.setContentSize(CGSize(width: 960, height: 640))
+        window.setContentSize(CGSize(width: 1080, height: 680))
         window.center()
         window.setFrameAutosaveName("History")
     }
@@ -123,7 +128,8 @@ struct HistoryView: View {
                     )
                 }
             }
-            .frame(minWidth: 920, minHeight: 360)
+            // Narrower than this, the search field moves to the overflow menu in some languages.
+            .frame(minWidth: 1040, minHeight: 360)
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Picker("Kind", selection: $model.kind) {
@@ -308,10 +314,17 @@ final class HistoryGridController: NSObject, NSCollectionViewDelegate, NSMenuDel
             item.target = self
             item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
         }
-        add(String(localized: "menu.edit", defaultValue: "Edit"), "pencil.tip.crop.circle", #selector(edit))
-        add(String(localized: "Copy"), "doc.on.doc", #selector(copyImage))
-        add(String(localized: "Save"), "square.and.arrow.down", #selector(save))
-        add(String(localized: "Pin to Screen"), "pin", #selector(pin))
+        if selected.allSatisfy({ $0.document.recording != nil }) {
+            // Already saved to the user's folder.
+            add(String(localized: "Play"), "play", #selector(edit))
+            add(String(localized: "Trim"), "scissors", #selector(trim))
+            add(String(localized: "Copy"), "doc.on.doc", #selector(copyImage))
+        } else {
+            add(String(localized: "menu.edit", defaultValue: "Edit"), "pencil.tip.crop.circle", #selector(edit))
+            add(String(localized: "Copy"), "doc.on.doc", #selector(copyImage))
+            add(String(localized: "Save"), "square.and.arrow.down", #selector(save))
+            add(String(localized: "Pin to Screen"), "pin", #selector(pin))
+        }
         menu.addItem(.separator())
         add(String(localized: "Show in Finder"), "folder", #selector(reveal))
         add(String(localized: "Delete"), "trash", #selector(delete))
@@ -319,7 +332,7 @@ final class HistoryGridController: NSObject, NSCollectionViewDelegate, NSMenuDel
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         let count = collection.selectionIndexPaths.count
-        let single = [#selector(edit), #selector(copyImage), #selector(pin)]
+        let single = [#selector(edit), #selector(copyImage), #selector(pin), #selector(trim)]
         return item.action.map(single.contains) == true ? count == 1 : count > 0
     }
 
@@ -327,7 +340,8 @@ final class HistoryGridController: NSObject, NSCollectionViewDelegate, NSMenuDel
     @objc func copyImage() { if selected.count == 1 { actions.copy(selected[0]) } }
     @objc func save() { actions.save(selected) }
     @objc func pin() { if selected.count == 1 { actions.pin(selected[0]) } }
-    @objc func reveal() { NSWorkspace.shared.activateFileViewerSelecting(selected.map(\.imageURL)) }
+    @objc func trim() { if selected.count == 1 { actions.trim(selected[0]) } }
+    @objc func reveal() { actions.reveal(selected) }
     @objc func delete() { if !selected.isEmpty { actions.delete(selected) } }
 }
 
@@ -379,7 +393,7 @@ private final class DraggedCapture: NSObject, NSPasteboardItemDataProvider {
 
     static func item(for capture: StoredCapture, file: @escaping (StoredCapture) -> URL?) -> NSPasteboardWriting {
         // Nothing to create.
-        guard capture.document.hasEdits else { return capture.imageURL as NSURL }
+        guard capture.document.hasEdits || capture.document.recording != nil else { return capture.imageURL as NSURL }
         let item = NSPasteboardItem()
         // The pasteboard keeps the provider for as long as it needs it.
         item.setDataProvider(DraggedCapture(capture, file: file), forTypes: [.fileURL])
@@ -427,6 +441,7 @@ final class HistoryItem: NSCollectionViewItem {
     private let name = NSTextField(labelWithString: "")
     private let detail = NSTextField(labelWithString: "")
     private let icon = NSImageView()
+    private let play = NSImageView()
     private var task: Task<Void, Never>?
 
     override func loadView() {
@@ -445,7 +460,10 @@ final class HistoryItem: NSCollectionViewItem {
         icon.contentTintColor = .secondaryLabelColor
         icon.symbolConfiguration = .init(textStyle: .subheadline)
         for label in [name, detail] { label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal) }
-        for subview in [frameView, picture, name, icon, detail] as [NSView] {
+        play.image = NSImage(systemSymbolName: "play.circle.fill", accessibilityDescription: nil)
+        play.symbolConfiguration = .init(pointSize: 34, weight: .regular)
+            .applying(.init(paletteColors: [.white, .black.withAlphaComponent(0.55)]))
+        for subview in [frameView, picture, play, name, icon, detail] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(subview)
         }
@@ -463,6 +481,8 @@ final class HistoryItem: NSCollectionViewItem {
             picture.bottomAnchor.constraint(equalTo: frameView.bottomAnchor, constant: -8),
             picture.leadingAnchor.constraint(equalTo: frameView.leadingAnchor, constant: 8),
             picture.trailingAnchor.constraint(equalTo: frameView.trailingAnchor, constant: -8),
+            play.centerXAnchor.constraint(equalTo: frameView.centerXAnchor),
+            play.centerYAnchor.constraint(equalTo: frameView.centerYAnchor),
             name.topAnchor.constraint(equalTo: frameView.bottomAnchor, constant: 6),
             name.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 4),
             name.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -4),
@@ -479,7 +499,12 @@ final class HistoryItem: NSCollectionViewItem {
         let metadata = capture.document.metadata
         name.stringValue = metadata.origin ?? metadata.kind.title
         view.toolTip = metadata.source?.windowTitle ?? metadata.fileName
-        detail.stringValue = metadata.capturedAt.formatted(date: .omitted, time: .shortened)
+        let recording = capture.document.recording
+        play.isHidden = recording == nil
+        detail.stringValue = [
+            metadata.capturedAt.formatted(date: .omitted, time: .shortened),
+            recording.map { RecordingSession.time(Int($0.duration.rounded())) }, recording?.format == .gif ? "GIF" : nil,
+        ].compactMap(\.self).joined(separator: " · ")
         icon.image = NSImage(systemSymbolName: metadata.kind.symbol, accessibilityDescription: metadata.kind.title)
         view.setAccessibilityLabel([
             name.stringValue, metadata.kind.title, metadata.capturedAt.formatted(date: .abbreviated, time: .shortened),
