@@ -20,10 +20,17 @@ struct EditorStyle: Codable, Equatable {
     var blurStyle: Annotation.BlurStyle?
     var spotlightDimming: Double?
     var blurIntensity: Double?
+    private var backdrop: Backdrop?
     /// Colors of the kinds that don't share the same one. A red highlighter or cover is rarely wanted.
     private var ownColors: [String: String]?
 
     private static let defaultOwnColors = [Annotation.Kind.highlighter: "#FFCC00", .blur: "#000000"]
+
+    /// See also `Preferences.addsBackdrop`.
+    var lastBackdrop: Backdrop {
+        get { backdrop ?? Backdrop(colors: Backdrop.gradients[0]) }
+        set { backdrop = newValue }
+    }
 
     subscript(color kind: Annotation.Kind) -> String {
         get { Self.defaultOwnColors[kind].map { ownColors?[kind.rawValue] ?? $0 } ?? colorHex }
@@ -74,6 +81,9 @@ final class Preferences {
     var showsCrosshair: Bool { didSet { defaults.set(showsCrosshair, forKey: Key.showsCrosshair) } }
     var showsMagnifier: Bool { didSet { defaults.set(showsMagnifier, forKey: Key.showsMagnifier) } }
     var freezesScreen: Bool { didSet { defaults.set(freezesScreen, forKey: Key.freezesScreen) } }
+    /// New captures get the last background used in the editor.
+    var addsBackdrop: Bool { didSet { defaults.set(addsBackdrop, forKey: Key.addsBackdrop) } }
+    var addsWindowShadow: Bool { didSet { defaults.set(addsWindowShadow, forKey: Key.addsWindowShadow) } }
     @ObservationIgnored var lastArea: LastArea? {
         didSet { defaults.set(lastArea.flatMap { try? JSONEncoder().encode($0) }, forKey: Key.lastArea) }
     }
@@ -93,6 +103,8 @@ final class Preferences {
         static let showsCrosshair = "showsCrosshair"
         static let showsMagnifier = "showsMagnifier"
         static let freezesScreen = "freezesScreen"
+        static let addsBackdrop = "addsBackdrop"
+        static let addsWindowShadow = "addsWindowShadow"
         static let lastArea = "lastArea"
         static let selectionRatio = "selectionRatio"
         static let captureDelay = "captureDelay"
@@ -107,6 +119,8 @@ final class Preferences {
         showsCrosshair = defaults.bool(forKey: Key.showsCrosshair)
         showsMagnifier = defaults.bool(forKey: Key.showsMagnifier)
         freezesScreen = defaults.bool(forKey: Key.freezesScreen)
+        addsBackdrop = defaults.bool(forKey: Key.addsBackdrop)
+        addsWindowShadow = defaults.bool(forKey: Key.addsWindowShadow)
         lastArea = defaults.data(forKey: Key.lastArea).flatMap { try? JSONDecoder().decode(LastArea.self, from: $0) }
         selectionRatio = defaults.string(forKey: Key.selectionRatio).flatMap(AspectRatio.init) ?? .free
         let delay = defaults.integer(forKey: Key.captureDelay)
@@ -139,6 +153,11 @@ final class Preferences {
             defaults.removeObject(forKey: Key.shortcut(command))
         }
         onShortcutsChange?()
+    }
+
+    func backdrop(forNew kind: CaptureKind) -> Backdrop? {
+        if addsBackdrop { return editorStyle.lastBackdrop }
+        return kind == .window && addsWindowShadow ? .windowShadow : nil
     }
 
     var hasDefaultShortcuts: Bool { CaptureCommand.allCases.allSatisfy { shortcuts[$0] == $0.defaultShortcut } }

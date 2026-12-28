@@ -189,6 +189,8 @@ public struct CaptureDocument: Codable, Sendable, Equatable, Identifiable {
     public var spotlightDimming: Double?
     /// Size of the final image, relative to the original. `nil` keeps it.
     public var resizeFactor: Double?
+    /// Background, margins, corners and shadow around the image. `nil` leaves it as captured.
+    public var backdrop: Backdrop?
 
     public init(
         id: UUID = UUID(),

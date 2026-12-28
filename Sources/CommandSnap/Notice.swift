@@ -10,6 +10,12 @@ final class NoticePresenter {
         var detail: String?
         /// Without a symbol, the notice shows a progress indicator.
         var symbol: String?
+        var action: Action?
+
+        struct Action {
+            var title: String
+            var perform: () -> Void
+        }
     }
 
     private var panel: NSPanel?
@@ -18,7 +24,7 @@ final class NoticePresenter {
     /// - Parameter duration: `nil` keeps the notice until the next one or `hide()`.
     func show(_ notice: Notice, for duration: Duration? = .seconds(2.5)) {
         hide()
-        let hosting = NSHostingView(rootView: NoticeView(notice: notice))
+        let hosting = FirstMouseHostingView(rootView: AnyView(NoticeView(notice: notice) { [weak self] in self?.hide() }))
         let size = hosting.fittingSize
         let area = (NSScreen.underPointer ?? NSScreen.main)?.visibleFrame ?? .zero
         let panel = NSPanel(
@@ -30,7 +36,7 @@ final class NoticePresenter {
         panel.backgroundColor = .clear
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
-        panel.ignoresMouseEvents = true
+        panel.ignoresMouseEvents = notice.action == nil
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         panel.contentView = hosting
         panel.orderFrontRegardless()
@@ -56,6 +62,7 @@ final class NoticePresenter {
 
 struct NoticeView: View {
     let notice: NoticePresenter.Notice
+    var onAction: () -> Void = {}
 
     var body: some View {
         HStack(spacing: 12) {
@@ -74,6 +81,14 @@ struct NoticeView: View {
                         .frame(maxWidth: 340, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+            }
+            if let action = notice.action {
+                Button(action.title) {
+                    onAction()
+                    action.perform()
+                }
+                .buttonStyle(.borderedProminent)
+                .padding(.leading, 8)
             }
         }
         .padding(.horizontal, 18)

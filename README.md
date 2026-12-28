@@ -22,7 +22,8 @@
 - Floating thumbnail to edit, copy, save or drag into another app
 - Editor with arrows, lines, shapes, text, numbering, blur and crop
 - Annotations stay editable: reopen a recent capture and pick up where you left off
-- Local history, with the app and window each capture came from
+- Backgrounds, margins, rounded corners and shadow for captures you are going to share
+- Local history you can search and filter, with the app and window each capture came from
 - Settings for shortcuts, the save folder, history size and opening at login
 - English, Portuguese and Spanish, following your Mac's language
 
@@ -34,7 +35,7 @@
 | ⌥⇧⌘3 | Capture with scrolling |
 | ⌥⇧⌘4 | Capture the previous area again |
 | ⌥⇧⌘5 | Capture with options |
-| ⇧⌘2 | Copy the text in an area |
+| ⇧⌘2 | Copy the text or QR Code in an area |
 
 You can change them in **Settings… › Shortcuts**, from the menu bar menu.
 
@@ -45,6 +46,8 @@ While selecting, **Space** switches between area and window, and **Esc** cancels
 **Capture with scrolling** turns a long page, conversation or table into a single image. Choose the area, scroll down or to the right at your own pace, and click **Done** or press **⌥⇧⌘3** again. Fixed headers and footers appear only once. If you scroll too fast, CommandSnap asks you to go back a little. Leave the scroll bar out of the area, since it moves along with the content.
 
 In **Settings › Capture**, you can show a crosshair and a magnifier while choosing an area, or freeze the screen to capture something that is moving. The arrow keys move the pointer one point at a time, or ten with **Shift**.
+
+Once you choose a background in the editor, the next captures get the same one, until you change or remove it. You can also turn this on or off in **Settings › Capture**, or just add a shadow to captured windows.
 
 The default capture shortcuts are the same as those of the built-in macOS screenshots, which take priority. To use them in CommandSnap, open **System Settings › Keyboard › Keyboard Shortcuts… › Screenshots** and turn off the macOS ones.
 
@@ -68,6 +71,7 @@ The default capture shortcuts are the same as those of the built-in macOS screen
 - Blur comes in three styles: soft, pixelated and a solid cover in the color you choose. Set the strength in the bottom bar; large text needs more. All of them discard what is underneath in the exported image.
 - The spotlight darkens everything around it. Add as many as you need, and set how dark it gets in the bottom bar.
 - Rotate with **⌘L** and **⌘R**, or flip the image from the bottom bar. Click the size next to it to resize the final image.
+- The background button, in the bottom bar, puts the capture over a gradient, a plain color, an image or nothing at all, with the margins, corners, shadow and proportions you choose.
 - **⇧⌘S** saves an editable file, to continue later or on another Mac. It keeps the original image, including what you blurred or cropped, so share a regular image if any of that is private.
 - Right-click an item to move it up or down a layer. **Layers** lists them all, even the ones hidden behind others.
 - Zoom with the controls in the bottom bar, by pinching, or with **⌘ + scroll**. **⌘0** shows the actual size and **⌘9** fits the window.
@@ -77,7 +81,13 @@ The default capture shortcuts are the same as those of the built-in macOS screen
 
 Press **⇧⌘2** and select an area to copy its text; the image isn't saved to the history. For a capture you already took, click **Select Text** in the thumbnail or the editor (**⇧⌘C**), drag over the words you want and press **⌘C**. Blurred and cropped parts can't be selected. In very large captures, a selection may stop at the edge of the part it started in; **Copy All** copies everything.
 
+If the area has a QR Code, its content is copied instead of the text. When it is a web address, you can open it from the notice. In the editor, **Copy QR Code** appears next to the text options.
+
 The first time CommandSnap opens, and again after a macOS update, macOS prepares its text recognition in the background, which can take a few minutes. After that, reading takes about a second or less for most selections.
+
+## History
+
+Choose **History…** from the menu bar menu, or press **⌘Y** in the editor, to see your captures by day. Filter them by kind, or search by app, window title, date or the text you added. Double-click to edit, drag into another app, or right-click to copy, save, pin, show in the Finder or delete.
 
 ## Pin to the screen
 

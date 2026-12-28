@@ -111,6 +111,7 @@ final class EditorModel {
     private var lastSpotlightDimming: Double
     /// Whether the form with the final size is open.
     var isResizing = false
+    var isChoosingBackdrop = false
     /// Crop being adjusted; only takes effect once applied.
     var cropDraft: CGRect? { didSet { onChange?() } }
     var status: String?
@@ -131,7 +132,7 @@ final class EditorModel {
     @ObservationIgnored private var toolBeforeText = EditorTool.select
     @ObservationIgnored private let folder: URL
     @ObservationIgnored private let store: CaptureStore
-    @ObservationIgnored private let preferences: Preferences
+    @ObservationIgnored let preferences: Preferences
     @ObservationIgnored private var gestureStart: CaptureDocument?
     @ObservationIgnored private var lastCoalescingKey: String?
     @ObservationIgnored private var didReportSaveError = false
@@ -166,7 +167,10 @@ final class EditorModel {
         CGRect(x: 0, y: 0, width: Double(base.width) / scale, height: Double(base.height) / scale)
     }
     /// Part of the image visible in the editor. Shows the whole image while cropping.
-    var visibleRect: CGRect { tool == .crop ? fullRect : document.crop?.cgRect ?? fullRect }
+    var contentRect: CGRect { tool == .crop ? fullRect : document.crop?.cgRect ?? fullRect }
+    /// The same, with its backdrop, which extends beyond the image.
+    var visibleRect: CGRect { visibleBackdrop?.frame(around: contentRect, scale: scale) ?? contentRect }
+    var visibleBackdrop: Backdrop? { tool == .crop ? nil : document.backdrop }
     var selection: Annotation? { document.annotations.first { $0.id == selectionID } }
 
     /// Called by the canvas during layout, so the change is published afterwards.
@@ -423,7 +427,7 @@ final class EditorModel {
     }
 
     private func addImage(_ image: CGImage, name: String, at center: CGPoint?, offset: Double) {
-        let area = visibleRect
+        let area = contentRect
         // Same resolution as the capture, unless that would cover most of it.
         let size = Geometry.fit(
             CGSize(width: Double(image.width) / scale, height: Double(image.height) / scale),
@@ -487,7 +491,9 @@ final class EditorModel {
         undoManager.registerUndo(withTarget: self) { model in
             MainActor.assumeIsolated {
                 model.registerUndo(to: model.document, name: name)
+                let changesBackdrop = model.document.backdrop != previous.backdrop
                 model.document = previous
+                if changesBackdrop { model.rememberBackdrop() }
                 model.lastCoalescingKey = nil
                 // Also brings the style controls up to date.
                 model.select(model.selection)
@@ -551,6 +557,52 @@ final class EditorModel {
         perform(String(localized: "Resize Image")) { $0.resizeFactor = abs(factor - 1) < 0.000_1 ? nil : factor }
     }
 
+    // MARK: - Backdrop
+
+    /// Starts from the last one used, if the capture has none.
+    func changeBackdrop(coalescing key: String? = nil, _ change: (inout Backdrop) -> Void) {
+        var backdrop = document.backdrop ?? preferences.editorStyle.lastBackdrop
+        change(&backdrop)
+        perform(String(localized: "Background"), coalescing: key.map { "backdrop." + $0 }) { $0.backdrop = backdrop }
+        rememberBackdrop()
+    }
+
+    func removeBackdrop() {
+        perform(String(localized: "Remove Background")) { $0.backdrop = nil }
+        rememberBackdrop()
+    }
+
+    /// The next captures get the same background, or none, until it changes again.
+    private func rememberBackdrop() {
+        preferences.addsBackdrop = document.backdrop != nil
+        guard var backdrop = document.backdrop else { return }
+        if let name = backdrop.imageName {
+            do {
+                try store.keepBackdropImage(named: name, from: folder)
+            } catch {
+                backdrop.imageName = nil
+            }
+        } else {
+            store.removeBackdropImage()
+        }
+        preferences.editorStyle.lastBackdrop = backdrop
+    }
+
+    func setBackdropImage(_ input: ImageInput) {
+        Task {
+            do {
+                let (data, image) = try await Self.read(input)
+                let name = try store.addImage(data, to: folder)
+                images[name] = image
+                changeBackdrop { $0.imageName = name }
+                // Back to the options, to adjust the rest.
+                isChoosingBackdrop = true
+            } catch {
+                Alerts.show(title: String(localized: "Couldn’t add the image"), message: error.localizedDescription)
+            }
+        }
+    }
+
     // MARK: - Export
 
     func writeEditableFile(to url: URL) {
@@ -579,6 +631,13 @@ final class EditorModel {
             return Alerts.show(title: String(localized: "Couldn’t copy"), message: String(localized: "Try again."))
         }
         show(String(localized: "Text copied"))
+    }
+
+    func copyCodes(_ codes: [String]) {
+        guard Clipboard.copy(text: codes.joined(separator: "\n")) else {
+            return Alerts.show(title: String(localized: "Couldn’t copy"), message: String(localized: "Try again."))
+        }
+        show(String(localized: "QR Code copied"))
     }
 
     func save() {

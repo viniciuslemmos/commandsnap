@@ -168,6 +168,16 @@ private struct CaptureSettings: View {
                     Text("Captures the moment you press the shortcut, even if something is moving.")
                 }
             }
+            Section("In new captures") {
+                Toggle(isOn: $preferences.addsBackdrop) {
+                    Text("Use the last background")
+                    Text("Turns on when you choose a background in the editor, and off when you remove it.")
+                }
+                Toggle(isOn: $preferences.addsWindowShadow) {
+                    Text("Add a shadow to windows")
+                    Text("Only when there is no background, which has its own shadow.")
+                }
+            }
         }
         .formStyle(.grouped)
         .frame(width: 500)

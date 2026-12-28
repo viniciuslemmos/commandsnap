@@ -63,6 +63,10 @@ public actor CaptureStore {
     /// Writes the edited image next to the original and returns its URL.
     /// It lives in the capture's folder, so deleting the history deletes it too.
     public func saveEdited(_ imageData: Data, for capture: StoredCapture) throws -> URL {
+        try Self.writeEdited(imageData, for: capture)
+    }
+
+    static func writeEdited(_ imageData: Data, for capture: StoredCapture) throws -> URL {
         let folder = capture.folder.appendingPathComponent("Edited", isDirectory: true)
         if !FileManager.default.fileExists(atPath: folder.path) {
             // Fails if the capture was deleted, instead of recreating its folder.
@@ -101,7 +105,7 @@ public actor CaptureStore {
     /// Added images of a document, by name. Skips the ones that can't be read.
     public nonisolated func images(for document: CaptureDocument, in folder: URL) -> [String: CGImage] {
         var result: [String: CGImage] = [:]
-        for name in Set(document.annotations.compactMap(\.imageName)) {
+        for name in document.usedImageNames {
             result[name] = (try? imageData(named: name, in: folder)).flatMap(ImageExport.decode)
         }
         return result
@@ -109,12 +113,44 @@ public actor CaptureStore {
 
     /// Deletes added images the document no longer uses.
     public nonisolated func removeUnusedImages(for document: CaptureDocument, in folder: URL) {
-        let used = Set(document.annotations.compactMap(\.imageName))
+        let used = document.usedImageNames
         let images = Self.images(in: folder)
         for name in (try? FileManager.default.contentsOfDirectory(atPath: images.path)) ?? []
         where UUID(uuidString: name) != nil && !used.contains(name) {
             try? FileManager.default.removeItem(at: images.appendingPathComponent(name))
         }
+    }
+
+    // MARK: - Image of the last background
+
+    /// Not a capture, so deleting the history or old captures leaves it alone.
+    private nonisolated var backdropFolder: URL { directory.appendingPathComponent("Background", isDirectory: true) }
+
+    /// Keeps the background image of a capture for the next ones, in place of any other.
+    public nonisolated func keepBackdropImage(named name: String, from folder: URL) throws {
+        guard UUID(uuidString: name) != nil else { throw CocoaError(.fileReadInvalidFileName) }
+        let file = backdropFolder.appendingPathComponent(name)
+        guard !FileManager.default.fileExists(atPath: file.path) else { return }
+        let data = try imageData(named: name, in: folder)
+        removeBackdropImage()
+        try FileManager.default.createDirectory(at: backdropFolder, withIntermediateDirectories: true)
+        try data.write(to: file, options: .atomic)
+    }
+
+    public nonisolated func removeBackdropImage() { try? FileManager.default.removeItem(at: backdropFolder) }
+
+    /// Saves a new capture with a backdrop, which gets its own copy of the image.
+    public func save(_ document: CaptureDocument, imageData: Data, backdrop: Backdrop?) throws -> StoredCapture {
+        var document = document
+        document.backdrop = backdrop
+        let image = backdrop?.imageName.flatMap { name in
+            UUID(uuidString: name).flatMap { _ in try? Data(contentsOf: backdropFolder.appendingPathComponent(name)) }
+        }
+        // Without its image, the colors are used.
+        if image == nil { document.backdrop?.imageName = nil }
+        let stored = try save(document, imageData: imageData)
+        if let image, let name = document.backdrop?.imageName { try addImage(image, named: name, to: stored.folder) }
+        return stored
     }
 
     /// Current version of the document on disk, or the given capture if it can't be read.
@@ -132,6 +168,12 @@ public actor CaptureStore {
               let document = try? decoder.decode(CaptureDocument.self, from: data)
         else { return nil }
         return StoredCapture(document: document, folder: folder)
+    }
+
+    public func remove(_ capture: StoredCapture) throws {
+        // It may have been deleted already, for being too old.
+        guard FileManager.default.fileExists(atPath: capture.folder.path) else { return }
+        try FileManager.default.removeItem(at: capture.folder)
     }
 
     public func removeAll() throws {

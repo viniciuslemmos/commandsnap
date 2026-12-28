@@ -46,6 +46,7 @@ final class EditorPresenter {
         if selectingText { controller.startSelectingText() }
     }
 
+    func close(_ id: UUID) { controllers[id]?.close() }
     func closeAll() { controllers.values.forEach { $0.close() } }
 }
 
@@ -103,9 +104,17 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSMenu
     @objc func rotateRight(_ sender: Any?) { model.turn(.right) }
     @objc func flipHorizontal(_ sender: Any?) { model.turn(.flipHorizontal) }
     @objc func flipVertical(_ sender: Any?) { model.turn(.flipVertical) }
-    @objc func resizeImage(_ sender: Any?) {
-        // The form opens from a button that is hidden while cropping.
+    @objc func chooseBackdrop(_ sender: Any?) {
+        showImageControls()
+        model.isChoosingBackdrop = true
+    }
+    /// The buttons these forms open from are hidden in some modes.
+    private func showImageControls() {
         if model.tool == .crop { model.finishCrop() }
+        model.stopSelectingText()
+    }
+    @objc func resizeImage(_ sender: Any?) {
+        showImageControls()
         model.isResizing = true
     }
 
@@ -192,7 +201,7 @@ struct EditorView: View {
             HStack {
                 if model.tool != .crop, model.tool != .selectText { styleControls }
                 Spacer()
-                if model.tool != .crop { ImageControls(model: model).padding(.trailing, 8) }
+                if model.tool != .crop, model.tool != .selectText { ImageControls(model: model).padding(.trailing, 8) }
                 zoomControls
             }
         }
@@ -219,15 +228,20 @@ struct EditorView: View {
 
     @ViewBuilder private var textControls: some View {
         if let text = model.textSelection {
-            if text.all.isEmpty {
-                Label("No text found", systemImage: "text.magnifyingglass")
-            } else {
-                HStack {
+            HStack {
+                if !text.codes.isEmpty {
+                    Button("Copy QR Code", systemImage: "qrcode") { model.copyCodes(text.codes) }
+                        .labelStyle(.titleAndIcon)
+                        .help(text.codes.joined(separator: "\n"))
+                }
+                if !text.all.isEmpty {
                     Text("Drag over the text you want")
                     Button("Copy All") { model.copyText(text.all) }
                     Button("Copy Selection") { model.copyText(text.selected) }
                         .buttonStyle(.borderedProminent)
                         .disabled(text.selected.isEmpty)
+                } else if text.codes.isEmpty {
+                    Label("No text found", systemImage: "text.magnifyingglass")
                 }
             }
         } else {

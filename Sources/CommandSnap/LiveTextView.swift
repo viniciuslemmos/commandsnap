@@ -6,6 +6,8 @@ import VisionKit
 struct TextSelection: Equatable {
     var all = ""
     var selected = ""
+    /// Contents of QR Codes.
+    var codes: [String] = []
 }
 
 /// Apple's Live Text over the capture, so its text can be selected with the pointer.
@@ -23,7 +25,7 @@ final class LiveTextView: NSView, ImageAnalysisOverlayViewDelegate {
     init(model: EditorModel) {
         self.model = model
         document = model.document
-        super.init(frame: model.visibleRect)
+        super.init(frame: model.contentRect)
         model.textSelection = nil
         task = Task { [weak self] in await self?.read() }
         clickMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
@@ -56,7 +58,10 @@ final class LiveTextView: NSView, ImageAnalysisOverlayViewDelegate {
 
     private func read() async {
         do {
-            // The edited image, so blurred or cropped parts can't be selected.
+            // The edited image, so blurred or cropped parts can't be selected, but in the size and place it has here.
+            var document = document
+            document.backdrop = nil
+            document.resizeFactor = nil
             let image = try await EditorModel.render(document, base: model.base, images: model.images)
             let scale = model.scale
             let tiles = await Self.tiles(of: image, scale: scale)
@@ -74,7 +79,10 @@ final class LiveTextView: NSView, ImageAnalysisOverlayViewDelegate {
                     x: tile.minX / scale, y: tile.minY / scale, width: tile.width / scale, height: tile.height / scale
                 ))
             }
-            model.textSelection = TextSelection(all: overlays.map(\.text).joined(separator: "\n"))
+            // Text is still useful without them.
+            let codes = (try? await CodeReader.codes(in: image)) ?? []
+            guard !Task.isCancelled else { return }
+            model.textSelection = TextSelection(all: overlays.map(\.text).joined(separator: "\n"), codes: codes)
             // The first parts can already be selected while the others are being read.
             updateSelection()
             window?.invalidateCursorRects(for: self)

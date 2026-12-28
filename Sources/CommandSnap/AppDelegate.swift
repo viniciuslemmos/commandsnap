@@ -61,7 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             String(localized: "Close Pinned Captures"), symbol: "pin.slash", action: #selector(closePins), to: menu
         )
         addItem(String(localized: "Open Screenshots Folder"), symbol: "folder", action: #selector(openSavedFolder), to: menu)
-        addItem(String(localized: "Show History in Finder"), symbol: "clock", action: #selector(openHistory), to: menu)
+        addItem(String(localized: "History…"), symbol: "clock", action: #selector(showHistory), to: menu)
         addItem(String(localized: "Delete History…"), symbol: "trash", action: #selector(clearHistory), to: menu)
         menu.addItem(.separator())
         addItem(String(localized: "Settings…"), symbol: "gearshape", action: #selector(showSettings), to: menu)
@@ -149,7 +149,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func closePins() { coordinator.closePins() }
     @objc private func openSavedFolder() { open(AppFolders.saved) }
-    @objc private func openHistory() { open(AppFolders.history) }
+    @objc func showHistory() { coordinator.showHistory() }
 
     private func open(_ folder: URL) {
         do {

@@ -22,7 +22,8 @@
 - Miniatura flotante para editar, copiar, guardar o arrastrar a otra app
 - Editor con flechas, líneas, formas, texto, numeración, desenfoque y recorte
 - Anotaciones siempre editables: vuelve a abrir una captura reciente y continúa donde la dejaste
-- Historial local, con la app y la ventana de origen de cada captura
+- Fondos, márgenes, esquinas redondeadas y sombra para las capturas que vas a compartir
+- Historial local con búsqueda y filtro, con la app y la ventana de origen de cada captura
 - Ajustes de atajos, carpeta de capturas, tamaño del historial y apertura al iniciar sesión
 - Inglés, portugués y español, según el idioma de tu Mac
 
@@ -34,7 +35,7 @@
 | ⌥⇧⌘3 | Capturar con desplazamiento |
 | ⌥⇧⌘4 | Capturar de nuevo el área anterior |
 | ⌥⇧⌘5 | Capturar con opciones |
-| ⇧⌘2 | Copiar el texto de un área |
+| ⇧⌘2 | Copiar el texto o el código QR de un área |
 
 Puedes cambiarlos en **Ajustes… › Atajos**, en el menú de la barra de menús.
 
@@ -45,6 +46,8 @@ Durante la selección, **Espacio** alterna entre área y ventana, y **Esc** canc
 **Capturar con desplazamiento** convierte una página, conversación o tabla larga en una sola imagen. Elige el área, desplázate hacia abajo o a la derecha a tu ritmo y haz clic en **Listo** o pulsa **⌥⇧⌘3** de nuevo. Los encabezados y pies fijos aparecen una sola vez. Si te desplazas demasiado rápido, CommandSnap te pide que retrocedas un poco. Deja la barra de desplazamiento fuera del área, porque se mueve con el contenido.
 
 En **Ajustes › Captura**, puedes mostrar un punto de mira y una lupa al elegir el área, o congelar la pantalla para capturar algo en movimiento. Las flechas del teclado mueven el puntero punto por punto, o de diez en diez con **Mayúsculas**.
+
+Cuando eliges un fondo en el editor, las próximas capturas salen con el mismo, hasta que lo cambies o lo quites. También puedes activarlo o desactivarlo en **Ajustes › Captura**, o solo añadir sombra a las ventanas capturadas.
 
 Los atajos predeterminados de captura son los mismos de las capturas nativas de macOS, que tienen prioridad. Para usarlos en CommandSnap, abre **Ajustes del Sistema › Teclado › Atajos de teclado… › Capturas de pantalla** y desactiva los de macOS.
 
@@ -68,6 +71,7 @@ Los atajos predeterminados de captura son los mismos de las capturas nativas de 
 - El desenfoque tiene tres estilos: suave, pixelado y franja sólida del color que elijas. Ajusta la intensidad en la barra inferior; el texto grande necesita más. Todos descartan lo que hay debajo en la imagen exportada.
 - El foco oscurece todo lo que lo rodea. Añade tantos como necesites y ajusta la intensidad en la barra inferior.
 - Gira con **⌘L** y **⌘R**, o refleja la imagen desde la barra inferior. Haz clic en el tamaño, al lado, para cambiar el de la imagen final.
+- El botón de fondo, en la barra inferior, coloca la captura sobre un degradado, un color, una imagen o nada, con los márgenes, las esquinas, la sombra y la proporción que elijas.
 - **⇧⌘S** guarda un archivo editable, para continuar más tarde o en otro Mac. Conserva la imagen original, incluso lo que desenfocaste o recortaste; si hay algo privado, comparte una imagen normal.
 - Haz clic derecho en un elemento para subirlo o bajarlo de capa. **Capas** los muestra todos, incluso los que están ocultos detrás de otros.
 - Usa el zoom con los controles de la barra inferior, con el gesto de pellizcar o con **⌘ + desplazamiento**. **⌘0** muestra el tamaño real y **⌘9** ajusta a la ventana.
@@ -77,7 +81,13 @@ Los atajos predeterminados de captura son los mismos de las capturas nativas de 
 
 Pulsa **⇧⌘2** y selecciona un área para copiar su texto; la imagen no se guarda en el historial. En una captura ya hecha, haz clic en **Seleccionar texto** en la miniatura o en el editor (**⇧⌘C**), arrastra sobre las palabras que quieras y pulsa **⌘C**. Las partes desenfocadas y recortadas no se pueden seleccionar. En capturas muy grandes, la selección puede detenerse en el límite de la parte donde empezó; **Copiar todo** copia el texto completo.
 
+Si el área tiene un código QR, se copia su contenido en lugar del texto. Cuando es una dirección web, puedes abrirla desde el aviso. En el editor, **Copiar código QR** aparece junto a las opciones de texto.
+
 La primera vez que se abre CommandSnap, y de nuevo tras una actualización de macOS, el sistema prepara el reconocimiento de texto en segundo plano, lo que puede tardar unos minutos. Después, la lectura tarda alrededor de un segundo o menos en la mayoría de las selecciones.
+
+## Historial
+
+Elige **Historial…** en el menú de la barra de menús, o pulsa **⌘Y** en el editor, para ver tus capturas por día. Fíltralas por tipo o busca por app, título de la ventana, fecha o el texto que añadiste. Haz doble clic para editar, arrastra a otra app o usa el botón derecho para copiar, guardar, fijar, mostrar en el Finder o eliminar.
 
 ## Fijar en la pantalla
 

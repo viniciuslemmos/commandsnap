@@ -11,6 +11,18 @@ final class CaptureCoordinator {
     private var scrolling: ScrollingCapture?
     /// Most recent captures, to reopen in the editor.
     private(set) var recent: [StoredCapture] = []
+    private let history = HistoryModel()
+    private lazy var previews = PreviewCache(store: store)
+    private lazy var historyWindow = HistoryWindowController(model: history, actions: HistoryActions(
+        edit: { [weak self] in self?.edit($0) },
+        copy: { [weak self] in self?.copy($0) },
+        save: { [weak self] in self?.save($0) },
+        pin: { [weak self] in self?.pin($0) },
+        delete: { [weak self] in self?.delete($0) },
+        refresh: { [weak self] in self?.refreshRecent() },
+        file: { [store] in try? store.finalFile(of: $0) },
+        preview: { [weak self] in await self?.previews.preview(of: $0) }
+    ))
 
     init(store: CaptureStore = CaptureStore(
         directory: AppFolders.history, limit: Preferences.shared.historyLimit
@@ -137,7 +149,82 @@ final class CaptureCoordinator {
     }
 
     private func refreshRecent() {
-        Task { recent = Array(((try? await store.all()) ?? []).prefix(10)) }
+        Task {
+            let all = (try? await store.all()) ?? []
+            recent = Array(all.prefix(10))
+            history.captures = all
+        }
+    }
+
+    // MARK: - History
+
+    func showHistory() { historyWindow.show() }
+
+    /// Does something with the final image of a capture, as it is now.
+    private func withFinalImage(
+        of capture: StoredCapture, orShow title: String, _ body: (StoredCapture, CGImage, Data) throws -> Void
+    ) async {
+        do {
+            let capture = store.reload(capture)
+            let (image, data) = try await store.finalImage(of: capture)
+            try body(capture, image, data)
+        } catch {
+            Alerts.show(title: title, message: error.localizedDescription)
+        }
+    }
+
+    private func copy(_ capture: StoredCapture) {
+        Task {
+            await withFinalImage(of: capture, orShow: String(localized: "Couldn’t copy")) { _, _, data in
+                guard Clipboard.copy(png: data) else {
+                    return Alerts.show(title: String(localized: "Couldn’t copy"), message: String(localized: "Try again."))
+                }
+                NoticePresenter.shared.show(.init(title: String(localized: "Copied"), symbol: "checkmark.circle.fill"))
+            }
+        }
+    }
+
+    private func save(_ captures: [StoredCapture]) {
+        Task {
+            var saved = 0
+            for capture in captures {
+                await withFinalImage(of: capture, orShow: String(localized: "Couldn’t save")) { capture, _, data in
+                    _ = try AppFolders.save(png: data, named: capture.document.imageFileName)
+                    saved += 1
+                }
+            }
+            if saved > 0 { NoticePresenter.shared.show(.init(title: AppFolders.savedMessage, symbol: "checkmark.circle.fill")) }
+        }
+    }
+
+    private func pin(_ capture: StoredCapture) {
+        Task {
+            await withFinalImage(of: capture, orShow: String(localized: "Couldn’t create the image")) { capture, image, data in
+                pin(capture, image: image, data: data)
+            }
+        }
+    }
+
+    private func delete(_ captures: [StoredCapture]) {
+        let confirmed = Alerts.confirm(
+            title: captures.count == 1
+                ? String(localized: "Delete this capture?") : String(localized: "Delete \(captures.count) captures?"),
+            message: String(localized: "This can’t be undone. Screenshots you saved are not affected."),
+            action: String(localized: "Delete")
+        )
+        guard confirmed else { return }
+        Task {
+            defer { refreshRecent() }
+            do {
+                for capture in captures {
+                    thumbnails.close(capture.document.id)
+                    editors.close(capture.document.id)
+                    try await store.remove(capture)
+                }
+            } catch {
+                Alerts.show(title: String(localized: "Couldn’t delete the capture"), message: error.localizedDescription)
+            }
+        }
     }
 
     private func perform(_ command: CaptureCommand) async throws {
@@ -277,8 +364,16 @@ final class CaptureCoordinator {
             )
         )
         let data = try await Self.encode(captured.image, scale: captured.scale)
-        let stored = try await store.save(document, imageData: data)
-        showThumbnail(for: stored, image: captured.image, data: data, file: stored.imageURL)
+        // The image in the history is always as captured, so the editor can change or remove the backdrop.
+        let stored = try await store.save(
+            document, imageData: data, backdrop: Preferences.shared.backdrop(forNew: kind)
+        )
+        if stored.document.hasEdits {
+            let (image, edited) = try await store.finalImage(of: stored)
+            showThumbnail(for: stored, image: image, data: edited, file: try? await store.saveEdited(edited, for: stored))
+        } else {
+            showThumbnail(for: stored, image: captured.image, data: data, file: stored.imageURL)
+        }
         refreshRecent()
     }
 

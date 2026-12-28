@@ -22,7 +22,8 @@
 - Miniatura flutuante para editar, copiar, salvar ou arrastar para outro app
 - Editor com setas, linhas, formas, texto, numeração, desfoque e recorte
 - Anotações sempre editáveis: reabra uma captura recente e continue de onde parou
-- Histórico local, com o app e a janela de origem de cada captura
+- Fundos, margens, cantos arredondados e sombra para as capturas que você vai compartilhar
+- Histórico local com busca e filtro, com o app e a janela de origem de cada captura
 - Ajustes de atalhos, pasta das capturas, tamanho do histórico e abertura ao iniciar a sessão
 - Inglês, português e espanhol, conforme o idioma do seu Mac
 
@@ -34,7 +35,7 @@
 | ⌥⇧⌘3 | Capturar com rolagem |
 | ⌥⇧⌘4 | Capturar de novo a área anterior |
 | ⌥⇧⌘5 | Capturar com opções |
-| ⇧⌘2 | Copiar o texto de uma área |
+| ⇧⌘2 | Copiar o texto ou o QR Code de uma área |
 
 Você pode trocá-los em **Ajustes… › Atalhos**, no menu da barra de menus.
 
@@ -45,6 +46,8 @@ Durante a seleção, **Espaço** alterna entre área e janela, e **Esc** cancela
 **Capturar com rolagem** transforma uma página, conversa ou tabela longa em uma única imagem. Escolha a área, role para baixo ou para a direita no seu ritmo e clique em **Concluído** ou pressione **⌥⇧⌘3** de novo. Cabeçalhos e rodapés fixos aparecem só uma vez. Se você rolar rápido demais, o CommandSnap pede para voltar um pouco. Deixe a barra de rolagem fora da área, porque ela se move junto com o conteúdo.
 
 Em **Ajustes › Captura**, você pode mostrar uma mira e uma lupa ao escolher a área, ou congelar a tela para capturar algo em movimento. As setas do teclado movem o ponteiro um ponto por vez, ou dez com **Shift**.
+
+Depois que você escolhe um fundo no editor, as próximas capturas já saem com ele, até você trocar ou remover. Também dá para ligar ou desligar isso em **Ajustes › Captura**, ou só colocar sombra nas janelas capturadas.
 
 Os atalhos padrão de captura são os mesmos da captura nativa do macOS, que tem prioridade. Para usá-los no CommandSnap, abra **Ajustes do Sistema › Teclado › Atalhos de Teclado… › Capturas de Tela** e desative os do macOS.
 
@@ -68,6 +71,7 @@ Os atalhos padrão de captura são os mesmos da captura nativa do macOS, que tem
 - O desfoque tem três estilos: suave, quadriculado e tarja sólida na cor que você escolher. Ajuste a intensidade na barra inferior; textos grandes precisam de mais. Todos descartam o que está embaixo na imagem exportada.
 - O holofote escurece tudo ao redor dele. Adicione quantos precisar e ajuste a intensidade na barra inferior.
 - Gire com **⌘L** e **⌘R**, ou espelhe a imagem pela barra inferior. Clique no tamanho, ao lado, para redimensionar a imagem final.
+- O botão de fundo, na barra inferior, coloca a captura sobre um degradê, uma cor, uma imagem ou nada, com as margens, os cantos, a sombra e a proporção que você escolher.
 - **⇧⌘S** salva um arquivo editável, para continuar depois ou em outro Mac. Ele guarda a imagem original, inclusive o que você desfocou ou recortou; se houver algo privado, compartilhe uma imagem comum.
 - Clique com o botão direito em um item para subir ou descer a camada dele. **Camadas** lista todos, até os que estão escondidos atrás de outros.
 - Dê zoom pelos controles da barra inferior, com o gesto de pinça ou com **⌘ + rolagem**. **⌘0** mostra o tamanho real e **⌘9** ajusta à janela.
@@ -77,7 +81,13 @@ Os atalhos padrão de captura são os mesmos da captura nativa do macOS, que tem
 
 Pressione **⇧⌘2** e selecione uma área para copiar o texto dela; a imagem não vai para o histórico. Em uma captura já feita, clique em **Selecionar Texto** na miniatura ou no editor (**⇧⌘C**), arraste sobre as palavras que quiser e pressione **⌘C**. As partes desfocadas e recortadas não podem ser selecionadas. Em capturas muito grandes, a seleção pode parar no limite do trecho em que começou; **Copiar Tudo** copia o texto inteiro.
 
+Se a área tiver um QR Code, o conteúdo dele é copiado no lugar do texto. Quando for um endereço da web, dá para abrir pelo aviso. No editor, **Copiar QR Code** aparece ao lado das opções de texto.
+
 Na primeira vez que o CommandSnap abre, e de novo após uma atualização do macOS, o sistema prepara o reconhecimento de texto em segundo plano, o que pode levar alguns minutos. Depois disso, a leitura leva cerca de um segundo ou menos na maioria das seleções.
+
+## Histórico
+
+Escolha **Histórico…** no menu da barra de menus, ou pressione **⌘Y** no editor, para ver suas capturas por dia. Filtre por tipo ou busque pelo app, título da janela, data ou texto que você escreveu. Clique duas vezes para editar, arraste para outro app ou use o botão direito para copiar, salvar, fixar, mostrar no Finder ou apagar.
 
 ## Fixar na tela
 

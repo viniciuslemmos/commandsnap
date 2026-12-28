@@ -29,6 +29,13 @@ final class TextCopier {
             }
             defer { progress.cancel() }
             do {
+                // Whoever selects a code wants what is in it, not the text around it.
+                let codes = (try? await CodeReader.codes(in: image)) ?? []
+                guard !Task.isCancelled else { return }
+                if !codes.isEmpty {
+                    progress.cancel()
+                    return finish(codes: codes)
+                }
                 await preparation?.value
                 guard !Task.isCancelled else { return }
                 let text = try await TextRecognizer.text(in: image, languages: Locale.preferredLanguages)
@@ -51,6 +58,20 @@ final class TextCopier {
                 macOS is preparing text recognition. This only happens the first time and can take a few minutes.
                 """)
         ), for: nil)
+    }
+
+    private func finish(codes: [String]) {
+        let text = codes.joined(separator: "\n")
+        guard Clipboard.copy(text: text) else {
+            notices.hide()
+            return Alerts.show(title: String(localized: "Couldn’t copy"), message: String(localized: "Try again."))
+        }
+        var notice = NoticePresenter.Notice(title: String(localized: "QR Code copied"), detail: text, symbol: "qrcode")
+        // Opening is always up to the user, who can see the address.
+        if codes.count == 1, let page = CodeReader.webPage(in: codes[0]) {
+            notice.action = .init(title: String(localized: "Open Link")) { NSWorkspace.shared.open(page) }
+        }
+        notices.show(notice, for: .seconds(notice.action == nil ? 2.5 : 8))
     }
 
     private func finish(_ text: String) {

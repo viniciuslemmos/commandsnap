@@ -8,6 +8,7 @@ struct ImageControls: View {
 
     var body: some View {
         HStack(spacing: 4) {
+            BackdropButton(model: model)
             TurnMenu(model: model).fixedSize()
             Button { model.isResizing = true } label: {
                 Text(verbatim: "\(Int(model.outputSize.width)) × \(Int(model.outputSize.height))").monospacedDigit()

@@ -169,6 +169,11 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
     var onResize: (() -> Void)?
     private let model: EditorModel
     private var gesture: Gesture?
+    /// What the backdrop depends on, so it isn't drawn again with every annotation.
+    private struct BackdropKey: Equatable {
+        let backdrop: Backdrop, content: CGRect, orientation: Orientation?
+    }
+    private var backdropCache: (key: BackdropKey, image: CGImage)?
     /// Number added by the last click.
     private var clickedStep: UUID?
     private var textView: NSTextView?
@@ -239,7 +244,13 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             document.spotlightDimming = model.spotlightDimming
         }
         context.saveGState()
-        context.clip(to: bounds)
+        if let backdrop = model.visibleBackdrop {
+            draw(backdrop, in: context)
+            context.addPath(backdrop.contentPath(in: model.contentRect))
+            context.clip()
+        } else {
+            context.clip(to: bounds)
+        }
         AnnotationRenderer.draw(
             document, base: model.base, images: model.images, in: context, hidden: editedText?.id
         )
@@ -250,6 +261,22 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         } else if let selection = model.selection, editedText == nil {
             drawSelection(selection)
         }
+    }
+
+    private func draw(_ backdrop: Backdrop, in context: CGContext) {
+        let key = BackdropKey(backdrop: backdrop, content: model.contentRect, orientation: model.document.orientation)
+        if backdropCache?.key != key {
+            backdropCache = AnnotationRenderer.backdropImage(
+                backdrop, base: model.base, content: model.contentRect, scale: model.scale, images: model.images
+            ).map { (key, $0) }
+        }
+        guard let image = backdropCache?.image else { return }
+        context.saveGState()
+        context.interpolationQuality = .high
+        context.translateBy(x: bounds.minX, y: bounds.maxY)
+        context.scaleBy(x: 1, y: -1)
+        context.draw(image, in: CGRect(origin: .zero, size: bounds.size))
+        context.restoreGState()
     }
 
     private func drawSelection(_ annotation: Annotation) {
@@ -339,7 +366,12 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
 
         clickedStep = nil
         guard let kind = model.tool.annotationKind else { return }
-        let new = model.makeAnnotation(kind, at: point)
+        // Nothing shows over the backdrop, so drawings start at the edge of the capture and the others need a click inside.
+        let content = model.contentRect
+        if kind == .text || kind == .step, !content.contains(point) { return model.select(nil) }
+        let new = model.makeAnnotation(kind, at: CGPoint(
+            x: min(max(point.x, content.minX), content.maxX), y: min(max(point.y, content.minY), content.maxY)
+        ))
         switch kind {
         case .text: editText(new)
         case .step:

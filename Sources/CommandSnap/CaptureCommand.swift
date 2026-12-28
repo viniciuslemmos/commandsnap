@@ -14,7 +14,7 @@ enum CaptureCommand: String, CaseIterable {
         case .lastArea: String(localized: "Capture Previous Area")
         case .scrolling: String(localized: "Scrolling Capture")
         case .options: String(localized: "Capture with Options…")
-        case .text: String(localized: "Copy Text from Screen")
+        case .text: String(localized: "Copy Text or QR Code")
         }
     }
 

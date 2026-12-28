@@ -43,7 +43,7 @@ public struct CaptureFile: Codable, Sendable {
               ImageExport.decode(file.image) != nil
         else { throw ReadingError.damaged }
         guard document.formatVersion <= CaptureDocument.currentFormatVersion else { throw ReadingError.newerVersion }
-        let used = Set(document.annotations.compactMap(\.imageName))
+        let used = document.usedImageNames
         // Names become file names.
         let images = file.images.filter { UUID(uuidString: $0.key) != nil && used.contains($0.key) }
         return (document, file.image, images)
@@ -55,7 +55,7 @@ extension CaptureStore {
     public nonisolated func file(for document: CaptureDocument, in folder: URL) throws -> Data {
         let capture = StoredCapture(document: document, folder: folder)
         var images: [String: Data] = [:]
-        for name in Set(document.annotations.compactMap(\.imageName)) {
+        for name in document.usedImageNames {
             images[name] = try? imageData(named: name, in: folder)
         }
         return try CaptureFile(document: document, image: Data(contentsOf: capture.imageURL), images: images).encoded()

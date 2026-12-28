@@ -174,8 +174,8 @@ private struct OptionsBar: View {
                     .help("Capture Entire Screen")
                 Button("Capture Window", systemImage: CaptureCommand.window.symbol) { options.finish(.window) }
                     .help("Capture Window")
-                Button("Copy Text from Screen", systemImage: CaptureCommand.text.symbol) { options.finish(.text) }
-                    .help("Copy Text from Screen")
+                Button("Copy Text or QR Code", systemImage: CaptureCommand.text.symbol) { options.finish(.text) }
+                    .help("Copy Text or QR Code")
             }
             .labelStyle(.iconOnly)
             Divider().frame(height: 20)

@@ -69,8 +69,14 @@ extension CaptureDocument {
     /// Size in pixels of the final image.
     /// - Parameter base: size in pixels of the capture, already turned.
     public func outputSize(base: CGSize) -> CGSize {
-        let area = outputArea(base: base), factor = clampedResizeFactor
-        return CGSize(width: max(1, (area.width * factor).rounded()), height: max(1, (area.height * factor).rounded()))
+        var size = outputArea(base: base).size
+        if let layout = backdrop?.layout(content: size, scale: metadata.scale) {
+            size = CGSize(
+                width: (layout.size.width * layout.reduction).rounded(), height: (layout.size.height * layout.reduction).rounded()
+            )
+        }
+        let factor = clampedResizeFactor
+        return CGSize(width: max(1, (size.width * factor).rounded()), height: max(1, (size.height * factor).rounded()))
     }
 
     var clampedResizeFactor: Double {

@@ -16,6 +16,7 @@ enum MainMenu {
         ])
         add(to: main, title: String(localized: "File"), items: [
             item(String(localized: "Open Editable File…"), #selector(AppDelegate.openEditableFile), "o"),
+            item(String(localized: "History…"), #selector(AppDelegate.showHistory), "y"),
             .separator(),
             item(String(localized: "Add Image…"), #selector(EditorWindowController.addImage(_:)), "i", [.command, .shift]),
             item(String(localized: "Save"), #selector(EditorWindowController.saveDocument(_:)), "s"),
@@ -42,6 +43,7 @@ enum MainMenu {
             item(Turn.flipHorizontal.title, #selector(EditorWindowController.flipHorizontal(_:))),
             item(Turn.flipVertical.title, #selector(EditorWindowController.flipVertical(_:))),
             .separator(),
+            item(String(localized: "Background…"), #selector(EditorWindowController.chooseBackdrop(_:))),
             item(String(localized: "Resize Image…"), #selector(EditorWindowController.resizeImage(_:))),
         ])
         add(to: main, title: String(localized: "View"), items: [

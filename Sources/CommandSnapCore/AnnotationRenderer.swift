@@ -5,7 +5,7 @@ import Foundation
 /// Draws the capture with its annotations. The editor and the export share this code,
 /// so the final file matches what is on screen.
 public enum AnnotationRenderer {
-    /// Final image, already cropped and resized.
+    /// Final image, already cropped, over its backdrop and resized.
     /// - Parameters:
     ///   - base: the capture, already turned. See `turned(_:_:)`.
     ///   - images: the added images, by name.
@@ -22,10 +22,13 @@ public enum AnnotationRenderer {
         context.translateBy(x: -output.minX, y: output.height + output.minY)
         context.scaleBy(x: scale, y: -scale)
         draw(document, base: base, images: images, in: context)
-        // Resized only at the end, so blur hides just as much at any size.
-        guard let image = context.makeImage().flatMap({ resized($0, to: document.outputSize(base: baseSize)) }) else {
-            throw ImageExportError.encodingFailed
+        var image = context.makeImage()
+        if let backdrop = document.backdrop, let content = image, let shape = base.cropping(to: output) {
+            image = compose(content, shape: shape, on: backdrop, scale: scale, images: images)
         }
+        // Resized only at the end, so blur hides just as much at any size.
+        image = image.flatMap { resized($0, to: document.outputSize(base: baseSize)) }
+        guard let image else { throw ImageExportError.encodingFailed }
         return image
     }
 
