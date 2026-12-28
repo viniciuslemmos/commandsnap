@@ -91,7 +91,7 @@ private func annotation(_ kind: Annotation.Kind, _ a: (Double, Double), _ b: (Do
 @Test func everyKindDrawsSomething() throws {
     let base = try makeImage(200, 200) { x, y in (x / 3 + y / 3) % 2 == 0 ? (0, 0, 0) : (255, 255, 255) }
     let original = try Pixels(base).bytes
-    for kind in [Annotation.Kind.arrow, .line, .rectangle, .ellipse, .text, .step, .blur] {
+    for kind in [Annotation.Kind.arrow, .line, .rectangle, .ellipse, .text, .step, .blur, .pencil, .highlighter, .spotlight] {
         let item = annotation(kind, (30, 30), (80, 70))
         let result = try Pixels(AnnotationRenderer.render(document([item]), base: base)).bytes
         #expect(result != original, "\(kind) drew nothing")
@@ -359,4 +359,243 @@ func arrowStylesReachTheirTip(style: Annotation.ArrowStyle) throws {
     // The bend scales with the arrow.
     arrow.move(.end, to: CGPoint(x: 200, y: 0))
     #expect(arrow.position(of: .bend) == CGPoint(x: 100, y: -80))
+}
+
+// MARK: - Styles
+
+@Test func filledShapesCoverTheirInside() throws {
+    let base = try makeImage(200, 200) { _, _ in (255, 255, 255) }
+    for kind in [Annotation.Kind.rectangle, .ellipse] {
+        var item = annotation(kind, (20, 20), (80, 80))
+        func center() throws -> [Int] { try Pixels(AnnotationRenderer.render(document([item]), base: base)).at(100, 100) }
+        #expect(try center() == [255, 255, 255])
+        item.fillStyle = .solid
+        #expect(try center() == [255, 0, 0])
+        item.fillStyle = .tinted
+        let tinted = try center()
+        #expect(tinted[0] == 255 && (150..<230).contains(tinted[1]))
+        for (opacity, green) in [(0.1, 230), (0.8, 51), (9, 0), (-1, 255)] {
+            item.fillOpacity = opacity
+            #expect(abs(try center()[1] - green) <= 1)
+        }
+    }
+}
+
+@Test func solidCoverHidesEverythingBelowIt() throws {
+    let base = try makeImage(200, 200) { x, y in (UInt8(x), UInt8(y), 90) }
+    var cover = annotation(.blur, (20, 20), (80, 60))
+    cover.blurStyle = .solid
+    cover.colorHex = "#000000"
+    let pixels = try Pixels(AnnotationRenderer.render(document([cover]), base: base))
+    for (x, y) in [(40, 40), (100, 80), (159, 119)] { #expect(pixels.at(x, y) == [0, 0, 0]) }
+    #expect(pixels.at(39, 80) == [39, 80, 90] && pixels.at(160, 80) == [160, 80, 90])
+}
+
+@Test func pixelatedBlurHasFlatBlocks() throws {
+    let base = try makeImage(200, 200) { x, y in (x + y) % 2 == 0 ? (0, 0, 0) : (UInt8(x), 255, 255) }
+    var item = annotation(.blur, (0, 0), (100, 100))
+    item.blurStyle = .pixelated
+    let pixels = try Pixels(AnnotationRenderer.render(document([item]), base: base))
+    #expect(Set((0..<200).map { pixels.at($0, 100) }).count <= 9)
+}
+
+@Test func spotlightDarkensOnlyWhatIsOutside() throws {
+    let base = try makeImage(200, 200) { _, _ in (200, 200, 200) }
+    let arrow = annotation(.line, (5, 95), (95, 95))
+    // Overlapping, to check that one doesn't undo the other.
+    let items = [arrow, annotation(.spotlight, (10, 10), (50, 50)), annotation(.spotlight, (30, 30), (70, 70))]
+    let pixels = try Pixels(AnnotationRenderer.render(document(items), base: base))
+    for (x, y) in [(40, 40), (80, 80), (120, 120)] { #expect(pixels.at(x, y) == [200, 200, 200]) }
+    #expect(pixels.at(180, 40) == [80, 80, 80])
+    var darker = document(items)
+    for (dimming, shade) in [(0.9, 20), (0.2, 160), (7, 0), (-3, 200)] {
+        darker.spotlightDimming = dimming
+        let result = try Pixels(AnnotationRenderer.render(darker, base: base))
+        #expect(abs(result.at(180, 40)[0] - shade) <= 1 && result.at(80, 80) == [200, 200, 200])
+    }
+    // What is drawn on the capture isn't darkened.
+    #expect(pixels.at(100, 190) == [255, 0, 0])
+}
+
+@Test func freehandFollowsThePointer() throws {
+    let base = try makeImage(200, 200) { _, _ in (255, 255, 255) }
+    var item = annotation(.pencil, (10, 10), (10, 10))
+    for x in 11...90 { item.extend(to: CGPoint(x: Double(x), y: x < 50 ? 10 : 60), spacing: 1) }
+    item.extend(to: CGPoint(x: 90.2, y: 60), spacing: 1)
+    #expect(item.points?.count == 81 && item.end == Point(x: 90, y: 60))
+    let pixels = try Pixels(AnnotationRenderer.render(document([item]), base: base))
+    #expect(pixels.at(60, 20) == [255, 0, 0] && pixels.at(160, 120) == [255, 0, 0] && pixels.at(160, 20) == [255, 255, 255])
+    #expect(Annotation.hitTest([item], at: CGPoint(x: 70, y: 60), tolerance: 2) != nil)
+    #expect(Annotation.hitTest([item], at: CGPoint(x: 70, y: 30), tolerance: 2) == nil)
+    item.translate(by: CGSize(width: 5, height: 5))
+    #expect(item.points?.first == Point(x: 15, y: 15))
+    item.straighten(to: CGPoint(x: 50, y: 15))
+    #expect(item.points?.count == 2)
+}
+
+@Test func highlighterLetsTheTextShowThrough() throws {
+    let base = try makeImage(200, 200) { x, _ in x < 100 ? (0, 0, 0) : (255, 255, 255) }
+    var item = annotation(.highlighter, (10, 50), (90, 50))
+    item.colorHex = "#FFCC00"
+    let pixels = try Pixels(AnnotationRenderer.render(document([item]), base: base))
+    #expect(pixels.at(150, 100)[2] < 200 && pixels.at(50, 100)[0] < 130)
+}
+
+// MARK: - Whole image
+
+private let turns: [[Turn]] = [
+    [.right], [.left], [.right, .right], [.flipHorizontal], [.flipVertical], [.right, .flipHorizontal],
+    [.flipVertical, .left], [.left, .flipHorizontal, .right, .right, .flipVertical],
+]
+
+/// What is drawn has to stay over the same part of the capture.
+@Test(arguments: turns) func turningMovesEverythingTogether(sequence: [Turn]) throws {
+    let base = try makeImage(120, 80) { x, y in (UInt8(x * 2), UInt8(y * 3), 0) }
+    let photo = try makeImage(20, 10) { x, y in (0, UInt8(x * 10), UInt8(y * 20)) }
+    var drawing = annotation(.pencil, (40, 5), (50, 30))
+    drawing.points = [Point(x: 40, y: 5), Point(x: 45, y: 30), Point(x: 50, y: 30)]
+    var curved = annotation(.arrow, (5, 35), (35, 30))
+    curved.arrowStyle = .curved
+    let start = document(
+        [addedImage((10, 10), (30, 20)), annotation(.line, (4, 4), (20, 6)), drawing, curved],
+        crop: CGRect(x: 2, y: 3, width: 50, height: 33)
+    )
+    var item = start
+    var size = CGSize(width: 60, height: 40)
+    var expected = try AnnotationRenderer.render(start, base: base, images: ["photo": photo])
+    for turn in sequence {
+        item.turn(turn, size: size)
+        if turn == .left || turn == .right { size = CGSize(width: size.height, height: size.width) }
+        var single = Orientation()
+        single.apply(turn)
+        expected = try #require(AnnotationRenderer.turned(expected, single))
+    }
+    let turned = try #require(AnnotationRenderer.turned(base, item.orientation))
+    let result = try AnnotationRenderer.render(item, base: turned, images: ["photo": photo])
+    #expect(result.width == expected.width && result.height == expected.height)
+    let differences = zip(try Pixels(result).bytes, try Pixels(expected).bytes).map { abs(Int($0) - Int($1)) }
+    // Edges are smoothed a little differently in each direction.
+    #expect(differences.filter { $0 > 40 }.count < differences.count / 200)
+}
+
+@Test func turningBackRestoresTheCapture() throws {
+    let base = try makeImage(31, 17) { x, y in (UInt8(x * 8), UInt8(y * 15), 7) }
+    let start = document([annotation(.rectangle, (2, 2), (9, 6)), annotation(.text, (3, 3), (3, 3))], crop: CGRect(x: 1, y: 1, width: 9, height: 5), scale: 1)
+    var item = start, size = CGSize(width: 31, height: 17)
+    for _ in 0..<4 {
+        item.turn(.right, size: size)
+        size = CGSize(width: size.height, height: size.width)
+    }
+    for turn in [Turn.flipVertical, .flipVertical, .flipHorizontal, .flipHorizontal] { item.turn(turn, size: size) }
+    #expect(item.orientation == nil && item.crop == start.crop)
+    #expect(item.annotations[0] == start.annotations[0])
+    var right = Orientation()
+    right.apply(.right)
+    let turned = try Pixels(#require(AnnotationRenderer.turned(base, right)))
+    // Exact pixels: the bottom left corner goes to the top left.
+    #expect(turned.width == 17 && turned.at(0, 0) == [0, 240, 7] && turned.at(16, 30) == [240, 0, 7])
+}
+
+@Test func resizingChangesOnlyTheFinalImage() throws {
+    let base = try makeImage(400, 200) { _, _ in (10, 200, 30) }
+    var item = document(crop: CGRect(x: 0, y: 0, width: 150, height: 100))
+    item.resizeFactor = 0.25
+    #expect(item.outputSize(base: CGSize(width: 400, height: 200)) == CGSize(width: 75, height: 50))
+    let result = try AnnotationRenderer.render(item, base: base)
+    #expect(result.width == 75 && result.height == 50)
+    #expect(try Pixels(result).at(40, 25) == [10, 200, 30])
+    for factor in [-1, 0, .infinity, 1e9] {
+        item.resizeFactor = factor
+        #expect(item.outputSize(base: CGSize(width: 400, height: 200)).width <= 1200)
+        #expect(item.outputSize(base: CGSize(width: 400, height: 200)).width >= 1)
+    }
+}
+
+// MARK: - Editable files
+
+@Test func editableFileKeepsEverything() async throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let store = CaptureStore(directory: root)
+    let image = try ImageExport.png(from: makeImage(40, 30) { x, y in (UInt8(x), UInt8(y), 0) }, scale: 2)
+    let original = try await store.save(document(), imageData: image)
+    var added = addedImage((1, 1), (5, 5))
+    added.imageName = try store.addImage(image, to: original.folder)
+    var edited = original.document
+    edited.annotations = [added, annotation(.text, (2, 2), (2, 2))]
+    edited.turn(.right, size: CGSize(width: 20, height: 15))
+    edited.resizeFactor = 0.5
+
+    let date = Date(timeIntervalSince1970: 1_800_000_000)
+    let opened = try await store.importFile(store.file(for: edited, in: original.folder), date: date)
+    #expect(opened.document.id != edited.id && opened.folder != original.folder)
+    #expect(opened.document.metadata.capturedAt == date)
+    #expect(opened.document.annotations == edited.annotations && opened.document.orientation == edited.orientation)
+    #expect(opened.document.resizeFactor == 0.5)
+    #expect(try Data(contentsOf: opened.imageURL) == image)
+    #expect(store.images(for: opened.document, in: opened.folder).count == 1)
+    #expect(try await store.all().count == 2)
+}
+
+@Test func untrustedFilesCannotWriteOutsideTheHistory() async throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let store = CaptureStore(directory: root.appendingPathComponent("history"))
+    let image = try ImageExport.png(from: makeImage(4, 4) { _, _ in (0, 0, 0) }, scale: 1)
+    var item = document()
+    item.imageFileName = "../../escaped.png"
+    var added = addedImage((1, 1), (5, 5))
+    added.imageName = "../../escaped"
+    item.annotations = [added]
+    let file = try CaptureFile(document: item, image: image, images: ["../../escaped": image]).encoded()
+    let opened = try await store.importFile(file)
+    #expect(opened.imageURL.deletingLastPathComponent().path == opened.folder.path)
+    #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["history"])
+    #expect(!FileManager.default.fileExists(atPath: opened.folder.appendingPathComponent("Images").path))
+
+    for bad in [Data(), Data("hello".utf8), image, try CaptureFile(document: item, image: Data("x".utf8), images: [:]).encoded()] {
+        await #expect(throws: CaptureFile.ReadingError.self) { try await store.importFile(bad) }
+    }
+    #expect(try await store.all().count == 1)
+}
+
+@Test func blurIntensityNeverLetsTextThrough() throws {
+    // Black and white bars 5 points wide, about the size of small letters.
+    let base = try makeImage(400, 400) { x, _ in x / 10 % 2 == 0 ? (0, 0, 0) : (255, 255, 255) }
+    for style in [Annotation.BlurStyle.soft, .pixelated] {
+        var item = annotation(.blur, (0, 0), (200, 200))
+        item.blurStyle = style
+        for intensity in [-5, 0, 0.3, 1, 5] {
+            item.blurIntensity = intensity
+            let pixels = try Pixels(AnnotationRenderer.render(document([item]), base: base))
+            let row = (0..<400).map { pixels.at($0, 200)[0] }
+            #expect((row.max() ?? 0) - (row.min() ?? 255) < 90, "\(style) at \(intensity)")
+        }
+    }
+    // Stronger means larger blocks.
+    let photo = try makeImage(400, 400) { x, _ in (UInt8(x / 2), 0, 0) }
+    var item = annotation(.blur, (0, 0), (200, 200))
+    item.blurStyle = .pixelated
+    func blocks(_ intensity: Double) throws -> Int {
+        item.blurIntensity = intensity
+        let pixels = try Pixels(AnnotationRenderer.render(document([item]), base: photo))
+        return Set((0..<400).map { pixels.at($0, 200)[0] }).count
+    }
+    #expect(try blocks(0) > blocks(0.5) && blocks(0.5) > blocks(1))
+}
+
+@Test func filledShapesCanGoWithoutAnOutline() throws {
+    let base = try makeImage(200, 200) { _, _ in (255, 255, 255) }
+    for kind in [Annotation.Kind.rectangle, .ellipse] {
+        var item = annotation(kind, (20, 20), (80, 80))
+        item.lineWidth = 0
+        item.fillStyle = .tinted
+        var pixels = try Pixels(AnnotationRenderer.render(document([item]), base: base))
+        // The edge is as light as the middle.
+        #expect(pixels.at(100, 41) == pixels.at(100, 100) && pixels.at(100, 38) == [255, 255, 255])
+        // An outline is never invisible.
+        item.fillStyle = nil
+        pixels = try Pixels(AnnotationRenderer.render(document([item]), base: base))
+        #expect(pixels.at(100, 40) != [255, 255, 255])
+    }
 }

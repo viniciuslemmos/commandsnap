@@ -136,6 +136,14 @@ final class CanvasScrollView: NSScrollView {
     }
 }
 
+private final class AnnotationTextView: NSTextView {
+    var onEmptyDoubleClick: (() -> Void)?
+
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2, string.isEmpty { onEmptyDoubleClick?() } else { super.mouseDown(with: event) }
+    }
+}
+
 /// Centers the image when it is smaller than the window.
 private final class CenteringClipView: NSClipView {
     override func constrainBoundsRect(_ proposedBounds: NSRect) -> NSRect {
@@ -161,6 +169,8 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
     var onResize: (() -> Void)?
     private let model: EditorModel
     private var gesture: Gesture?
+    /// Number added by the last click.
+    private var clickedStep: UUID?
     private var textView: NSTextView?
     private var editedText: Annotation?
     private var liveText: LiveTextView?
@@ -224,7 +234,10 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         var document = model.document
-        if case .draw(let item) = gesture { document.annotations.append(item) }
+        if case .draw(let item) = gesture {
+            document.annotations.append(item)
+            document.spotlightDimming = model.spotlightDimming
+        }
         context.saveGState()
         context.clip(to: bounds)
         AnnotationRenderer.draw(
@@ -242,7 +255,8 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
     private func drawSelection(_ annotation: Annotation) {
         if annotation.handles.isEmpty {
             NSColor.controlAccentColor.setStroke()
-            let path = NSBezierPath(rect: annotation.bounds.insetBy(dx: -4 / zoom, dy: -4 / zoom))
+            let margin = 4 / zoom + (annotation.isFreehand ? annotation.strokeWidth / 2 : 0)
+            let path = NSBezierPath(rect: annotation.bounds.insetBy(dx: -margin, dy: -margin))
             path.lineWidth = 1.5 / zoom
             path.stroke()
         }
@@ -289,19 +303,28 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         window?.invalidateCursorRects(for: self)
         let point = convert(event.locationInWindow, from: nil)
         if textView != nil {
-            // Clicking outside only finishes the text.
+            // Clicking outside only finishes the text. If there is none yet, this may be the rest of a double-click.
+            let isEmpty = textView?.string.isEmpty == true
             finishText()
+            if isEmpty, event.clickCount == 2 { switchToSelect(at: point) }
             return
         }
         window?.makeFirstResponder(self)
-        if model.tool == .crop { return beginCrop(at: point) }
+        if model.tool == .crop {
+            return event.clickCount == 2 ? model.finishCrop() : beginCrop(at: point)
+        }
+        // With the text tool, double-clicking a text edits it.
+        if event.clickCount == 2, model.tool != .select,
+           model.tool != .text || hitTest(at: point)?.kind != .text {
+            return switchToSelect(at: point)
+        }
 
         if let selection = model.selection, let handle = handle(of: selection, at: point) {
             model.beginGesture()
             gesture = .resize(selection, handle)
             return
         }
-        let hit = Annotation.hitTest(model.document.layers, at: point, tolerance: tolerance)
+        let hit = hitTest(at: point)
         // Existing text and numbers can be moved while their own tool is active.
         let grabs = model.tool == .select
             || (model.tool == .text && hit?.kind == .text) || (model.tool == .step && hit?.kind == .step)
@@ -314,19 +337,34 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             return
         }
 
+        clickedStep = nil
         guard let kind = model.tool.annotationKind else { return }
-        let new = Annotation(
-            kind: kind, start: Point(point), end: Point(point), colorHex: model.colorHex,
-            lineWidth: model.lineWidth, arrowStyle: kind == .arrow ? model.arrowStyle : nil,
-            cornerStyle: kind == .rectangle ? model.cornerStyle : nil
-        )
+        let new = model.makeAnnotation(kind, at: point)
         switch kind {
         case .text: editText(new)
-        case .step: model.add(new, name: model.tool.title)
+        case .step:
+            model.add(new, name: model.tool.title)
+            clickedStep = new.id
         default:
             model.select(nil)
             gesture = .draw(new)
         }
+    }
+
+    private func hitTest(at point: CGPoint) -> Annotation? {
+        Annotation.hitTest(model.document.layers, at: point, tolerance: tolerance)
+    }
+
+    /// Double-clicking leaves any drawing tool and selects what is under the pointer.
+    private func switchToSelect(at point: CGPoint) {
+        // The first click had already added a number.
+        if model.tool == .step, let clickedStep, model.document.annotations.last?.id == clickedStep {
+            model.undoManager.undo()
+        }
+        clickedStep = nil
+        model.choose(.select)
+        model.select(hitTest(at: point))
+        window?.invalidateCursorRects(for: self)
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -336,8 +374,14 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         let constrained = event.modifierFlags.contains(.shift)
         switch gesture {
         case .draw(var item):
-            item.end = Point(constrained
-                ? Annotation.constrain(point, from: item.start.cgPoint, kind: item.kind) : point)
+            let target = constrained ? Annotation.constrain(point, from: item.start.cgPoint, kind: item.kind) : point
+            if !item.isFreehand {
+                item.end = Point(target)
+            } else if constrained {
+                item.straighten(to: target)
+            } else {
+                item.extend(to: target, spacing: 1.5 / zoom)
+            }
             self.gesture = .draw(item)
             needsDisplay = true
         case .move(var item, let start):
@@ -368,7 +412,8 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         switch finished {
         case .draw(let item):
             let length = hypot(item.end.x - item.start.x, item.end.y - item.start.y)
-            if length * zoom >= 4 { model.add(item, name: model.tool.title) }
+            // A freehand drawing may end where it started.
+            if length * zoom >= 4 || (item.points?.count ?? 0) > 2 { model.add(item, name: model.tool.title) }
             needsDisplay = true
         case .move: model.endGesture(name: String(localized: "Move"))
         case .resize: model.endGesture(name: String(localized: "Resize"))
@@ -419,7 +464,11 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
 
     private func editText(_ annotation: Annotation) {
         editedText = annotation
-        let view = NSTextView(frame: CGRect(origin: annotation.start.cgPoint, size: .zero))
+        let view = AnnotationTextView(frame: CGRect(origin: annotation.start.cgPoint, size: .zero))
+        view.onEmptyDoubleClick = { [weak self] in
+            self?.finishText()
+            self?.switchToSelect(at: annotation.start.cgPoint)
+        }
         view.isRichText = false
         view.drawsBackground = false
         view.textContainerInset = .zero

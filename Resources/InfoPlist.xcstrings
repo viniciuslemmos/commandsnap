@@ -1,6 +1,29 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "CommandSnap Capture": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CommandSnap Capture"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Captura de CommandSnap"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Captura do CommandSnap"
+          }
+        }
+      }
+    },
     "NSHumanReadableCopyright": {
       "extractionState": "manual",
       "localizations": {

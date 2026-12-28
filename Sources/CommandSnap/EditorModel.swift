@@ -4,7 +4,7 @@ import Observation
 import VisionKit
 
 enum EditorTool: String, Codable, CaseIterable, Identifiable {
-    case select, arrow, line, rectangle, ellipse, text, step, blur, crop
+    case select, arrow, line, pencil, highlighter, rectangle, ellipse, text, step, blur, spotlight, crop
     /// Has its own button instead of a place among the drawing tools.
     case selectText
 
@@ -17,11 +17,14 @@ enum EditorTool: String, Codable, CaseIterable, Identifiable {
         case .select: String(localized: "Select")
         case .arrow: String(localized: "Arrow")
         case .line: String(localized: "Line")
+        case .pencil: String(localized: "Pencil")
+        case .highlighter: String(localized: "Highlighter")
         case .rectangle: String(localized: "Rectangle")
         case .ellipse: String(localized: "Ellipse")
         case .text: String(localized: "Text")
         case .step: String(localized: "Numbering")
         case .blur: String(localized: "Blur")
+        case .spotlight: String(localized: "Spotlight")
         case .crop: String(localized: "Crop")
         case .selectText: String(localized: "Select Text")
         }
@@ -32,11 +35,14 @@ enum EditorTool: String, Codable, CaseIterable, Identifiable {
         case .select: "cursorarrow"
         case .arrow: "arrow.up.right"
         case .line: "line.diagonal"
+        case .pencil: "scribble"
+        case .highlighter: "highlighter"
         case .rectangle: "rectangle"
         case .ellipse: "circle"
         case .text: "textformat"
         case .step: "1.circle"
         case .blur: "checkerboard.rectangle"
+        case .spotlight: "flashlight.on.fill"
         case .crop: "crop"
         case .selectText: "text.viewfinder"
         }
@@ -48,11 +54,14 @@ enum EditorTool: String, Codable, CaseIterable, Identifiable {
         case .select: "v"
         case .arrow: "a"
         case .line: "l"
+        case .pencil: "p"
+        case .highlighter: "h"
         case .rectangle: "r"
         case .ellipse: "o"
         case .text: "t"
         case .step: "n"
         case .blur: "b"
+        case .spotlight: "s"
         case .crop: "c"
         case .selectText: ""
         }
@@ -61,54 +70,10 @@ enum EditorTool: String, Codable, CaseIterable, Identifiable {
     var annotationKind: Annotation.Kind? { Annotation.Kind(rawValue: rawValue) }
 }
 
-extension Annotation.ArrowStyle {
-    var title: String {
-        switch self {
-        case .straight: String(localized: "Straight Arrow")
-        case .double: String(localized: "Double Arrow")
-        case .curved: String(localized: "Curved Arrow")
-        case .tapered: String(localized: "Tapered Arrow")
-        }
-    }
-
-    /// Drawn with the same code as the real arrows.
-    var icon: NSImage {
-        let image = NSImage(size: NSSize(width: 24, height: 14), flipped: true) { _ in
-            guard let context = NSGraphicsContext.current?.cgContext else { return false }
-            // Drawn at twice the size, so the heads keep their proportions.
-            context.scaleBy(x: 0.5, y: 0.5)
-            let y = self == .curved ? 22.0 : 14.0
-            let arrow = Annotation(
-                kind: .arrow, start: Point(x: 3, y: y), end: Point(x: 45, y: y), lineWidth: self == .tapered ? 4 : 2.5,
-                arrowStyle: self, bend: -0.35
-            )
-            AnnotationRenderer.drawArrow(arrow, in: context)
-            return true
-        }
-        image.isTemplate = true
-        return image
-    }
-}
-
-extension Annotation.CornerStyle {
-    var title: String {
-        switch self {
-        case .square: String(localized: "Square Corners")
-        case .rounded: String(localized: "Rounded Corners")
-        }
-    }
-
-    var icon: NSImage {
-        let image = NSImage(size: NSSize(width: 24, height: 14), flipped: true) { rect in
-            let radius = self == .rounded ? 4.5 : 0
-            let path = NSBezierPath(roundedRect: rect.insetBy(dx: 3.5, dy: 1.5), xRadius: radius, yRadius: radius)
-            path.lineWidth = 1.25
-            path.stroke()
-            return true
-        }
-        image.isTemplate = true
-        return image
-    }
+extension Annotation.Kind {
+    var hasCorners: Bool { self == .rectangle || self == .spotlight || self == .image }
+    var hasFill: Bool { self == .rectangle || self == .ellipse }
+    var hasThickness: Bool { self != .image && self != .blur && self != .spotlight }
 }
 
 enum ZoomCommand {
@@ -120,17 +85,32 @@ enum ZoomCommand {
 /// State of a capture open in the editor. Every change is written to the history.
 @Observable
 final class EditorModel {
-    let base: CGImage
+    /// The capture, turned as the document says.
+    private(set) var base: CGImage
     /// Added images, by name. Deleted ones stay here, so undo can bring them back.
     private(set) var images: [String: CGImage]
     let undoManager = UndoManager()
     private(set) var tool: EditorTool
-    private(set) var document: CaptureDocument
+    private(set) var document: CaptureDocument {
+        didSet {
+            if document.orientation != oldValue.orientation {
+                base = AnnotationRenderer.turned(original, document.orientation) ?? original
+            }
+        }
+    }
     private(set) var selectionID: UUID?
     private(set) var colorHex: String
     private(set) var lineWidth: Double
     private(set) var arrowStyle: Annotation.ArrowStyle
     private(set) var cornerStyle: Annotation.CornerStyle
+    private(set) var fillStyle: Annotation.FillStyle
+    private(set) var fillOpacity: Double
+    private(set) var blurStyle: Annotation.BlurStyle
+    private(set) var blurIntensity: Double
+    /// For the first spotlight of an image. After that, the document has its own.
+    private var lastSpotlightDimming: Double
+    /// Whether the form with the final size is open.
+    var isResizing = false
     /// Crop being adjusted; only takes effect once applied.
     var cropDraft: CGRect? { didSet { onChange?() } }
     var status: String?
@@ -146,6 +126,7 @@ final class EditorModel {
     @ObservationIgnored var onDone: ((CaptureDocument, CGImage, Data) -> Void)?
     /// Receives the image as it is now, to pin it to the screen.
     @ObservationIgnored var onPin: ((CaptureDocument, CGImage, Data) -> Void)?
+    @ObservationIgnored private let original: CGImage
     @ObservationIgnored private var isFinishing = false
     @ObservationIgnored private var toolBeforeText = EditorTool.select
     @ObservationIgnored private let folder: URL
@@ -158,19 +139,26 @@ final class EditorModel {
     /// File created by this editor; saving again updates the same file.
     @ObservationIgnored private var savedURL: URL?
 
-    init(capture: StoredCapture, base: CGImage, store: CaptureStore, preferences: Preferences = .shared) {
+    init(capture: StoredCapture, base original: CGImage, store: CaptureStore, preferences: Preferences = .shared) {
         let style = preferences.editorStyle
         tool = style.tool
-        colorHex = style.colorHex
+        colorHex = style.tool.annotationKind.map { style[color: $0] } ?? style.colorHex
         lineWidth = style.tool.annotationKind.map { style[lineWidth: $0] } ?? EditorStyle.defaultLineWidth
         arrowStyle = style.arrowStyle
         cornerStyle = style.cornerStyle
+        fillStyle = style.fillStyle ?? .outline
+        fillOpacity = style.fillOpacity ?? Annotation.defaultFillOpacity
+        blurStyle = style.blurStyle ?? .soft
+        blurIntensity = style.blurIntensity ?? EditorStyle.defaultBlurIntensity
+        lastSpotlightDimming = style.spotlightDimming ?? CaptureDocument.defaultSpotlightDimming
         document = capture.document
         folder = capture.folder
         images = store.images(for: capture.document, in: capture.folder)
-        self.base = base
+        self.original = original
+        base = AnnotationRenderer.turned(original, capture.document.orientation) ?? original
         self.store = store
         self.preferences = preferences
+        lineWidth = max(lineWidth, minimumLineWidth)
     }
 
     var scale: Double { document.metadata.scale }
@@ -205,10 +193,14 @@ final class EditorModel {
     /// Selecting an annotation shows its style in the controls; a new one starts from the last style chosen.
     private func useLastStyle(for kind: Annotation.Kind) {
         let style = preferences.editorStyle
-        colorHex = style.colorHex
-        lineWidth = style[lineWidth: kind]
+        colorHex = style[color: kind]
         arrowStyle = style.arrowStyle
         cornerStyle = style.cornerStyle
+        fillStyle = style.fillStyle ?? .outline
+        fillOpacity = style.fillOpacity ?? Annotation.defaultFillOpacity
+        lineWidth = max(style[lineWidth: kind], minimumLineWidth)
+        blurStyle = style.blurStyle ?? .soft
+        blurIntensity = style.blurIntensity ?? EditorStyle.defaultBlurIntensity
     }
 
     func startSelectingText() {
@@ -232,7 +224,15 @@ final class EditorModel {
             colorHex = annotation.colorHex
             lineWidth = annotation.lineWidth
             if annotation.kind == .arrow { arrowStyle = annotation.arrowStyle ?? .straight }
-            if annotation.kind == .rectangle || annotation.kind == .image { cornerStyle = annotation.cornerStyle ?? .square }
+            if annotation.kind.hasCorners { cornerStyle = annotation.cornerStyle ?? .square }
+            if annotation.kind.hasFill {
+                fillStyle = annotation.fillStyle ?? .outline
+                fillOpacity = annotation.fillOpacity ?? Annotation.defaultFillOpacity
+            }
+            if annotation.kind == .blur {
+                blurStyle = annotation.blurStyle ?? .soft
+                blurIntensity = annotation.effectiveBlurIntensity
+            }
         }
         onChange?()
     }
@@ -240,7 +240,7 @@ final class EditorModel {
     func setColor(_ hex: String) {
         guard hex != colorHex else { return }
         colorHex = hex
-        preferences.editorStyle.colorHex = hex
+        if let kind = styledKind { preferences.editorStyle[color: kind] = hex } else { preferences.editorStyle.colorHex = hex }
         // The color picker sends many values in a row: they all become a single undo step.
         updateSelection(String(localized: "Color"), coalescing: "color") { $0.colorHex = hex }
         onChange?()
@@ -270,10 +270,97 @@ final class EditorModel {
         } else {
             preferences.editorStyle.cornerStyle = style
         }
-        if selection?.kind == .rectangle || selection?.kind == .image {
+        if selection?.kind.hasCorners == true {
             updateSelection(String(localized: "Corner Style")) { $0.cornerStyle = style }
         }
         onChange?()
+    }
+
+    /// A filled shape can do without an outline; anything else would disappear.
+    var minimumLineWidth: Double { styledKind?.hasFill == true && fillStyle != .outline ? 0 : 1 }
+
+    func setFillStyle(_ style: Annotation.FillStyle) {
+        fillStyle = style
+        preferences.editorStyle.fillStyle = style
+        lineWidth = max(lineWidth, minimumLineWidth)
+        let width = lineWidth
+        if selection?.kind.hasFill == true {
+            updateSelection(String(localized: "Fill Style")) {
+                $0.fillStyle = style
+                $0.lineWidth = width
+            }
+        }
+        onChange?()
+    }
+
+    func setFillOpacity(_ value: Double) {
+        guard value != fillOpacity else { return }
+        fillOpacity = value
+        preferences.editorStyle.fillOpacity = value
+        if selection?.kind.hasFill == true {
+            updateSelection(String(localized: "Opacity"), coalescing: "fillOpacity") { $0.fillOpacity = value }
+        }
+    }
+
+    func setBlurStyle(_ style: Annotation.BlurStyle) {
+        blurStyle = style
+        preferences.editorStyle.blurStyle = style
+        if selection?.kind == .blur {
+            // Blur from earlier versions has the color of the other tools, which was never visible.
+            let color = preferences.editorStyle[color: .blur]
+            updateSelection(String(localized: "Blur Style")) {
+                if $0.blurStyle == nil { $0.colorHex = color }
+                $0.blurStyle = style
+            }
+            colorHex = selection?.colorHex ?? colorHex
+        }
+        onChange?()
+    }
+
+    func setBlurIntensity(_ value: Double) {
+        guard value != blurIntensity else { return }
+        blurIntensity = value
+        preferences.editorStyle.blurIntensity = value
+        if selection?.kind == .blur {
+            updateSelection(String(localized: "Intensity"), coalescing: "blurIntensity") { $0.blurIntensity = value }
+        }
+    }
+
+    /// How much spotlights darken what is around them.
+    var spotlightDimming: Double {
+        document.annotations.contains { $0.kind == .spotlight }
+            ? document.spotlightDimming ?? CaptureDocument.defaultSpotlightDimming : lastSpotlightDimming
+    }
+
+    func setSpotlightDimming(_ value: Double) {
+        guard value != spotlightDimming else { return }
+        lastSpotlightDimming = value
+        preferences.editorStyle.spotlightDimming = value
+        if document.annotations.contains(where: { $0.kind == .spotlight }) {
+            perform(String(localized: "Intensity"), coalescing: "spotlightDimming") { $0.spotlightDimming = value }
+        }
+    }
+
+    /// A new annotation with the current style.
+    func makeAnnotation(_ kind: Annotation.Kind, at point: CGPoint) -> Annotation {
+        Annotation(
+            kind: kind, start: Point(point), end: Point(point), colorHex: colorHex, lineWidth: lineWidth,
+            arrowStyle: kind == .arrow ? arrowStyle : nil,
+            cornerStyle: kind.hasCorners ? cornerStyle : nil,
+            fillStyle: kind.hasFill ? fillStyle : nil,
+            fillOpacity: kind.hasFill ? fillOpacity : nil,
+            blurStyle: kind == .blur ? blurStyle : nil,
+            blurIntensity: kind == .blur ? blurIntensity : nil
+        )
+    }
+
+    /// Whether the color changes anything in the current tool or selection.
+    var usesColor: Bool {
+        switch styledKind {
+        case .blur: blurStyle == .solid
+        case .image, .spotlight: false
+        default: true
+        }
     }
 
     func moveSelection(_ move: CaptureDocument.LayerMove) {
@@ -303,8 +390,13 @@ final class EditorModel {
     }
 
     func add(_ annotation: Annotation, name: String) {
-        perform(name) { $0.annotations.append(annotation) }
-        select(annotation)
+        let dimming = spotlightDimming
+        perform(name) {
+            $0.annotations.append(annotation)
+            if annotation.kind == .spotlight { $0.spotlightDimming = dimming }
+        }
+        // A drawing usually takes several strokes, and a frame around each one would be in the way.
+        select(annotation.isFreehand ? nil : annotation)
     }
 
     /// - Parameter center: where to place them, or `nil` for the middle of the image.
@@ -397,7 +489,8 @@ final class EditorModel {
                 model.registerUndo(to: model.document, name: name)
                 model.document = previous
                 model.lastCoalescingKey = nil
-                if model.selection == nil { model.selectionID = nil }
+                // Also brings the style controls up to date.
+                model.select(model.selection)
                 if model.tool == .crop { model.cropDraft = previous.crop?.cgRect ?? model.fullRect }
                 model.persist()
                 model.onChange?()
@@ -435,7 +528,42 @@ final class EditorModel {
         choose(.select)
     }
 
+    // MARK: - Whole image
+
+    func turn(_ turn: Turn) {
+        commitPendingText?()
+        if tool == .crop { finishCrop() }
+        let size = fullRect.size
+        perform(turn.title) { $0.turn(turn, size: size) }
+    }
+
+    /// Final size in pixels.
+    var outputSize: CGSize { document.outputSize(base: CGSize(width: base.width, height: base.height)) }
+
+    /// Final size in pixels, without resizing.
+    var originalSize: CGSize {
+        var document = document
+        document.resizeFactor = nil
+        return document.outputSize(base: CGSize(width: base.width, height: base.height))
+    }
+
+    func resize(by factor: Double) {
+        perform(String(localized: "Resize Image")) { $0.resizeFactor = abs(factor - 1) < 0.000_1 ? nil : factor }
+    }
+
     // MARK: - Export
+
+    func writeEditableFile(to url: URL) {
+        let document = document
+        Task {
+            do {
+                try await CaptureFiles.write(document, folder: folder, store: store, to: url)
+                show(String(localized: "Saved to \(url.deletingLastPathComponent().displayName)"))
+            } catch {
+                Alerts.show(title: String(localized: "Couldn’t save"), message: error.localizedDescription)
+            }
+        }
+    }
 
     func copy() {
         export { model, _, data in

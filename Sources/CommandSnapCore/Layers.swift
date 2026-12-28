@@ -5,7 +5,8 @@ extension CaptureDocument {
         case toFront, forward, backward, toBack
     }
 
-    /// Annotations from bottom to top. Unless rearranged, added images and blur go below the others.
+    /// Annotations from bottom to top. Unless rearranged, added images and blur go below the others,
+    /// with spotlights in between: they darken the capture, not what is drawn on it.
     public var layers: [Annotation] {
         var remaining = annotations
         var result: [Annotation] = []
@@ -16,6 +17,9 @@ extension CaptureDocument {
         for annotation in remaining {
             if annotation.isPicture {
                 result.insert(annotation, at: (result.lastIndex(where: \.isPicture) ?? -1) + 1)
+            } else if annotation.kind == .spotlight {
+                let last = result.lastIndex { $0.isPicture || $0.kind == .spotlight } ?? -1
+                result.insert(annotation, at: last + 1)
             } else {
                 result.append(annotation)
             }

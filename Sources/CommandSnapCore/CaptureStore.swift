@@ -79,22 +79,30 @@ public actor CaptureStore {
 
     /// Keeps a copy of an added image, so the capture doesn't depend on the original file. Returns its name.
     public nonisolated func addImage(_ data: Data, to folder: URL) throws -> String {
+        let name = UUID().uuidString
+        try addImage(data, named: name, to: folder)
+        return name
+    }
+
+    nonisolated func addImage(_ data: Data, named name: String, to folder: URL) throws {
         let images = Self.images(in: folder)
         if !FileManager.default.fileExists(atPath: images.path) {
             // Fails if the capture was deleted, instead of recreating its folder.
             try FileManager.default.createDirectory(at: images, withIntermediateDirectories: false)
         }
-        let name = UUID().uuidString
         try data.write(to: images.appendingPathComponent(name), options: .atomic)
-        return name
+    }
+
+    nonisolated func imageData(named name: String, in folder: URL) throws -> Data {
+        guard UUID(uuidString: name) != nil else { throw CocoaError(.fileReadInvalidFileName) }
+        return try Data(contentsOf: Self.images(in: folder).appendingPathComponent(name))
     }
 
     /// Added images of a document, by name. Skips the ones that can't be read.
     public nonisolated func images(for document: CaptureDocument, in folder: URL) -> [String: CGImage] {
         var result: [String: CGImage] = [:]
-        for name in Set(document.annotations.compactMap(\.imageName)) where UUID(uuidString: name) != nil {
-            let url = Self.images(in: folder).appendingPathComponent(name)
-            result[name] = (try? Data(contentsOf: url)).flatMap(ImageExport.decode)
+        for name in Set(document.annotations.compactMap(\.imageName)) {
+            result[name] = (try? imageData(named: name, in: folder)).flatMap(ImageExport.decode)
         }
         return result
     }
@@ -149,14 +157,14 @@ public actor CaptureStore {
             .sorted { $0.lastPathComponent > $1.lastPathComponent }
     }
 
-    private static var encoder: JSONEncoder {
+    static var encoder: JSONEncoder {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         return encoder
     }
 
-    private static var decoder: JSONDecoder {
+    static var decoder: JSONDecoder {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return decoder

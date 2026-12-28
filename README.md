@@ -55,13 +55,20 @@ The default capture shortcuts are the same as those of the built-in macOS screen
 | V | Select | T | Text |
 | A | Arrow | N | Numbering |
 | L | Line | B | Blur |
-| R | Rectangle | C | Crop |
-| O | Ellipse | | |
+| P | Pencil | S | Spotlight |
+| H | Highlighter | C | Crop |
+| R | Rectangle | O | Ellipse |
 
+- Double-click the image to go back to Select from any tool. While cropping, it applies the crop.
 - Hold **Shift** while drawing for squares, circles and 45° angles.
 - In text, **Return** finishes and **Shift-Return** inserts a line break. Double-click with Select to edit it again.
 - Arrows come in four styles: straight, double, curved and tapered. Drag the middle handle of a curved arrow to bend it.
 - To add another image, paste it with **⌘V**, drag it into the editor or press **⇧⌘I**. Drag a corner to resize it. Blur drawn over an added image hides it too.
+- Rectangles and ellipses can be an outline, translucent (with the opacity you choose) or solid. Set the thickness to 0 to remove the outline of a filled shape. Hold **Shift** with the pencil or the highlighter for a straight line.
+- Blur comes in three styles: soft, pixelated and a solid cover in the color you choose. Set the strength in the bottom bar; large text needs more. All of them discard what is underneath in the exported image.
+- The spotlight darkens everything around it. Add as many as you need, and set how dark it gets in the bottom bar.
+- Rotate with **⌘L** and **⌘R**, or flip the image from the bottom bar. Click the size next to it to resize the final image.
+- **⇧⌘S** saves an editable file, to continue later or on another Mac. It keeps the original image, including what you blurred or cropped, so share a regular image if any of that is private.
 - Right-click an item to move it up or down a layer. **Layers** lists them all, even the ones hidden behind others.
 - Zoom with the controls in the bottom bar, by pinching, or with **⌘ + scroll**. **⌘0** shows the actual size and **⌘9** fits the window.
 - **⌘C** copies, **⌘S** saves and **⌘Z** undoes. **Done** (**⌘Return**) closes the editor and brings back the thumbnail with your edits.

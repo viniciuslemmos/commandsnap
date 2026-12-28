@@ -76,7 +76,19 @@ public struct CaptureMetadata: Codable, Sendable, Equatable {
 /// Annotation stored separately from the image, so it stays editable.
 public struct Annotation: Codable, Sendable, Equatable, Identifiable {
     public enum Kind: String, Codable, Sendable {
-        case arrow, line, rectangle, ellipse, text, step, blur, image
+        case arrow, line, rectangle, ellipse, text, step, blur, image, pencil, highlighter, spotlight
+    }
+
+    public enum FillStyle: String, Codable, Sendable, CaseIterable {
+        case outline, tinted, solid
+    }
+
+    public static let defaultFillOpacity = 0.25
+
+    public enum BlurStyle: String, Codable, Sendable, CaseIterable {
+        case soft, pixelated
+        /// Covers everything with the color.
+        case solid
     }
 
     public enum ArrowStyle: String, Codable, Sendable, CaseIterable {
@@ -89,7 +101,7 @@ public struct Annotation: Codable, Sendable, Equatable, Identifiable {
 
     public var id: UUID
     public var kind: Kind
-    /// In points of the original image (pixels ÷ scale), with a top-left origin.
+    /// In points of the image (pixels ÷ scale), with a top-left origin.
     /// Text uses `start` as its top-left corner; numbering uses it as the center.
     public var start: Point
     public var end: Point
@@ -101,10 +113,22 @@ public struct Annotation: Codable, Sendable, Equatable, Identifiable {
     public var arrowStyle: ArrowStyle?
     /// How far a curved arrow bends sideways, as a fraction of its length. Negative bends the other way.
     public var bend: Double?
-    /// Only used by rectangles and images. `nil` means square.
+    /// Only used by rectangles, spotlights and images. `nil` means square.
     public var cornerStyle: CornerStyle?
     /// File of an added image, inside the capture's folder.
     public var imageName: String?
+    /// Only used by rectangles and ellipses. `nil` means outline.
+    public var fillStyle: FillStyle?
+    /// Opacity of a tinted fill, from 0 to 1. `nil` means `defaultFillOpacity`.
+    public var fillOpacity: Double?
+    /// Only used by blur. `nil` means soft.
+    public var blurStyle: BlurStyle?
+    /// Size of the blocks that make up the blur, from 0 to 1. `nil` adapts it to the area.
+    public var blurIntensity: Double?
+    /// Path of a freehand drawing. `start` and `end` are its ends.
+    public var points: [Point]?
+    /// How an added image is turned.
+    public var orientation: Orientation?
 
     public init(
         id: UUID = UUID(),
@@ -117,7 +141,12 @@ public struct Annotation: Codable, Sendable, Equatable, Identifiable {
         arrowStyle: ArrowStyle? = nil,
         bend: Double? = nil,
         cornerStyle: CornerStyle? = nil,
-        imageName: String? = nil
+        imageName: String? = nil,
+        fillStyle: FillStyle? = nil,
+        fillOpacity: Double? = nil,
+        blurStyle: BlurStyle? = nil,
+        blurIntensity: Double? = nil,
+        points: [Point]? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -130,12 +159,18 @@ public struct Annotation: Codable, Sendable, Equatable, Identifiable {
         self.bend = bend
         self.cornerStyle = cornerStyle
         self.imageName = imageName
+        self.fillStyle = fillStyle
+        self.fillOpacity = fillOpacity
+        self.blurStyle = blurStyle
+        self.blurIntensity = blurIntensity
+        self.points = points
     }
 }
 
 /// A complete capture: untouched original image, context and annotations.
 public struct CaptureDocument: Codable, Sendable, Equatable, Identifiable {
     public static let currentFormatVersion = 1
+    public static let defaultSpotlightDimming = 0.6
 
     public var formatVersion: Int
     public var id: UUID
@@ -145,8 +180,15 @@ public struct CaptureDocument: Codable, Sendable, Equatable, Identifiable {
     public var annotations: [Annotation]
     /// From bottom to top, once the user rearranges them. See `layers`.
     public var layerOrder: [UUID]?
-    /// Crop in points of the original image. `nil` shows the whole image.
+    /// Crop in points of the image, already turned. `nil` shows the whole image.
     public var crop: Rect?
+    /// How the original image is turned. Annotations and crop are relative to the turned image.
+    public var orientation: Orientation?
+    /// How much spotlights darken what is around them, from 0 to 1. One value, since they share the same darkness.
+    /// `nil` means `defaultSpotlightDimming`.
+    public var spotlightDimming: Double?
+    /// Size of the final image, relative to the original. `nil` keeps it.
+    public var resizeFactor: Double?
 
     public init(
         id: UUID = UUID(),

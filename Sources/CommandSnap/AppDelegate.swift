@@ -56,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         recentItem = addItem(
             String(localized: "Edit Recent Capture"), symbol: "pencil.tip.crop.circle", action: nil, to: menu
         )
+        addItem(String(localized: "Open Editable File…"), symbol: "doc", action: #selector(openEditableFile), to: menu)
         closePinsItem = addItem(
             String(localized: "Close Pinned Captures"), symbol: "pin.slash", action: #selector(closePins), to: menu
         )
@@ -107,6 +108,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard coordinator.recent.indices.contains(sender.tag) else { return }
         coordinator.edit(coordinator.recent[sender.tag])
     }
+
+    @objc func openEditableFile() { coordinator.open(CaptureFiles.choose()) }
+    func application(_ application: NSApplication, open urls: [URL]) { coordinator.open(urls.filter(\.isFileURL)) }
 
     private func explainShortcutsOnce() {
         let key = "didExplainShortcuts"

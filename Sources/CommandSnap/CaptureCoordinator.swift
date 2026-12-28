@@ -94,6 +94,23 @@ final class CaptureCoordinator {
         )
     }
 
+    /// Opens captures saved as editable files. Each one becomes a new capture in the history.
+    func open(_ files: [URL]) {
+        Task {
+            for file in files {
+                do {
+                    edit(try await CaptureFiles.open(file, in: store))
+                } catch {
+                    Alerts.show(
+                        title: String(localized: "Couldn’t open “\(file.lastPathComponent)”"),
+                        message: CaptureFiles.message(for: error)
+                    )
+                }
+            }
+            refreshRecent()
+        }
+    }
+
     var hasPins: Bool { !pins.isEmpty || thumbnails.hasPinned }
     func closePins() {
         pins.closeAll()

@@ -70,7 +70,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSMenu
         let area = (NSScreen.underPointer ?? NSScreen.main)?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1200, height: 800)
         let image = model.visibleRect.size
         let size = CGSize(
-            width: min(max(image.width + 80, 1100), area.width * 0.9),
+            width: min(max(image.width + 80, 1200), area.width * 0.9),
             height: min(max(image.height + 140, 520), area.height * 0.9)
         )
         window.setFrame(
@@ -98,6 +98,16 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSMenu
     }
 
     @objc func saveDocument(_ sender: Any?) { model.save() }
+    @objc func saveEditableFile(_ sender: Any?) { model.saveEditableFile(for: window) }
+    @objc func rotateLeft(_ sender: Any?) { model.turn(.left) }
+    @objc func rotateRight(_ sender: Any?) { model.turn(.right) }
+    @objc func flipHorizontal(_ sender: Any?) { model.turn(.flipHorizontal) }
+    @objc func flipVertical(_ sender: Any?) { model.turn(.flipVertical) }
+    @objc func resizeImage(_ sender: Any?) {
+        // The form opens from a button that is hidden while cropping.
+        if model.tool == .crop { model.finishCrop() }
+        model.isResizing = true
+    }
 
     /// Text being edited handles its own pasting.
     @objc func paste(_ sender: Any?) { model.addImages(ImageInput.read(from: .general)) }
@@ -123,7 +133,7 @@ struct EditorView: View {
             bottomBar
         }
         // Narrower than this, toolbar items move to the overflow menu in some languages.
-        .frame(minWidth: 1060, minHeight: 420)
+        .frame(minWidth: 1200, minHeight: 420)
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Picker("Tool", selection: Binding(get: { model.tool }, set: { model.choose($0) })) {
@@ -137,9 +147,10 @@ struct EditorView: View {
                 .labelStyle(.iconOnly)
             }
             ToolbarItemGroup(placement: .primaryAction) {
-                ColorPicker("Color", selection: color, supportsOpacity: false)
-                    .labelsHidden()
+                ColorButton(model: model)
+                    .frame(width: 36, height: 28)
                     .help("Color")
+                    .disabled(!model.usesColor)
                 Button("Add Image…", systemImage: "photo.badge.plus") { model.chooseImages(for: NSApp.keyWindow) }
                     .help("Add Image… (⇧⌘I)")
             }
@@ -181,6 +192,7 @@ struct EditorView: View {
             HStack {
                 if model.tool != .crop, model.tool != .selectText { styleControls }
                 Spacer()
+                if model.tool != .crop { ImageControls(model: model).padding(.trailing, 8) }
                 zoomControls
             }
         }
@@ -228,32 +240,50 @@ struct EditorView: View {
 
     private var styleControls: some View {
         HStack(spacing: 8) {
-            if model.styledKind != .image { thickness }
-            if model.styledKind == .arrow {
-                Picker("Arrow Style", selection: Binding(get: { model.arrowStyle }, set: { model.setArrowStyle($0) })) {
-                    ForEach(Annotation.ArrowStyle.allCases, id: \.self) { style in
-                        Image(nsImage: style.icon)
-                            .accessibilityLabel(style.title)
-                            .help(style.title)
-                            .tag(style)
-                    }
+            if let kind = model.styledKind {
+                if kind.hasThickness { thickness }
+                if kind == .spotlight {
+                    intensity(
+                        model.spotlightDimming, in: 0.2...0.9, help: "How much spotlights darken what is around them",
+                        onChange: model.setSpotlightDimming
+                    )
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-            }
-            if model.styledKind == .rectangle || model.styledKind == .image {
-                Picker("Corner Style", selection: Binding(get: { model.cornerStyle }, set: { model.setCornerStyle($0) })) {
-                    ForEach(Annotation.CornerStyle.allCases, id: \.self) { style in
-                        Image(nsImage: style.icon)
-                            .accessibilityLabel(style.title)
-                            .help(style.title)
-                            .tag(style)
-                    }
+                if kind == .blur, model.blurStyle != .solid {
+                    intensity(
+                        model.blurIntensity, in: 0...1, help: "Strength of the blur. Large text needs more.",
+                        onChange: model.setBlurIntensity
+                    )
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
+                if kind == .arrow {
+                    StylePicker(
+                        title: "Arrow Style", options: Annotation.ArrowStyle.allCases,
+                        selection: Binding(get: { model.arrowStyle }, set: { model.setArrowStyle($0) })
+                    ) { ($0.title, $0.icon) }
+                }
+                if kind.hasFill {
+                    StylePicker(
+                        title: "Fill Style", options: Annotation.FillStyle.allCases,
+                        selection: Binding(get: { model.fillStyle }, set: { model.setFillStyle($0) })
+                    ) { ($0.title, $0.icon) }
+                }
+                if kind.hasFill, model.fillStyle == .tinted {
+                    intensity(
+                        model.fillOpacity, in: 0.05...0.95, title: "Opacity", help: "Opacity of the fill",
+                        onChange: model.setFillOpacity
+                    )
+                }
+                if kind.hasCorners {
+                    StylePicker(
+                        title: "Corner Style", options: Annotation.CornerStyle.allCases,
+                        selection: Binding(get: { model.cornerStyle }, set: { model.setCornerStyle($0) })
+                    ) { ($0.title, $0.icon) }
+                }
+                if kind == .blur {
+                    StylePicker(
+                        title: "Blur Style", options: Annotation.BlurStyle.allCases,
+                        selection: Binding(get: { model.blurStyle }, set: { model.setBlurStyle($0) })
+                    ) { ($0.title, $0.icon) }
+                }
             }
         }
     }
@@ -262,7 +292,7 @@ struct EditorView: View {
         HStack(spacing: 8) {
             Image(systemName: model.styledKind == .text ? "textformat.size" : "lineweight")
                 .foregroundStyle(.secondary)
-            Slider(value: Binding(get: { model.lineWidth }, set: { model.setLineWidth($0.rounded()) }), in: 1...30) {
+            Slider(value: Binding(get: { model.lineWidth }, set: { model.setLineWidth($0.rounded()) }), in: model.minimumLineWidth...30) {
                 Text("Thickness")
             }
             .labelsHidden()
@@ -271,9 +301,25 @@ struct EditorView: View {
                 .monospacedDigit()
                 .frame(width: 38, alignment: .leading)
         }
-        // Blur has no lines, and without a selection there is nothing to adjust.
-        .disabled(model.styledKind == nil || model.styledKind == .blur)
         .help("Thickness of lines; also sets the size of text and numbering")
+    }
+
+    private func intensity(
+        _ value: Double, in range: ClosedRange<Double>, title: LocalizedStringKey = "Intensity", help: LocalizedStringKey,
+        onChange: @escaping (Double) -> Void
+    ) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "circle.lefthalf.filled").foregroundStyle(.secondary)
+            Slider(value: Binding(get: { value }, set: { onChange(($0 * 100).rounded() / 100) }), in: range) {
+                Text(title)
+            }
+            .labelsHidden()
+            .frame(width: 130)
+            Text(value, format: .percent.precision(.fractionLength(0)))
+                .monospacedDigit()
+                .frame(width: 44, alignment: .leading)
+        }
+        .help(help)
     }
 
     private var zoomControls: some View {
@@ -285,13 +331,6 @@ struct EditorView: View {
                 .help("Zoom In")
         }
         .labelStyle(.iconOnly)
-    }
-
-    private var color: Binding<Color> {
-        Binding(
-            get: { Color(nsColor: NSColor(hex: model.colorHex)) },
-            set: { model.setColor(NSColor($0).hex) }
-        )
     }
 }
 

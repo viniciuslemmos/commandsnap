@@ -5,20 +5,16 @@ import Foundation
 /// Draws the capture with its annotations. The editor and the export share this code,
 /// so the final file matches what is on screen.
 public enum AnnotationRenderer {
-    /// Final image, already cropped, at the original resolution.
-    /// - Parameter images: the added images, by name.
+    /// Final image, already cropped and resized.
+    /// - Parameters:
+    ///   - base: the capture, already turned. See `turned(_:_:)`.
+    ///   - images: the added images, by name.
     public static func render(
         _ document: CaptureDocument, base: CGImage, images: [String: CGImage] = [:]
     ) throws -> CGImage {
         let scale = document.metadata.scale
-        let full = CGRect(x: 0, y: 0, width: base.width, height: base.height)
-        var output = full
-        if let crop = document.crop?.cgRect {
-            let pixels = CGRect(
-                x: crop.minX * scale, y: crop.minY * scale, width: crop.width * scale, height: crop.height * scale
-            ).integral.intersection(full)
-            if !pixels.isEmpty { output = pixels }
-        }
+        let baseSize = CGSize(width: base.width, height: base.height)
+        let output = document.outputArea(base: baseSize)
         guard let context = makeContext(width: Int(output.width), height: Int(output.height), like: base) else {
             throw ImageExportError.encodingFailed
         }
@@ -26,7 +22,10 @@ public enum AnnotationRenderer {
         context.translateBy(x: -output.minX, y: output.height + output.minY)
         context.scaleBy(x: scale, y: -scale)
         draw(document, base: base, images: images, in: context)
-        guard let image = context.makeImage() else { throw ImageExportError.encodingFailed }
+        // Resized only at the end, so blur hides just as much at any size.
+        guard let image = context.makeImage().flatMap({ resized($0, to: document.outputSize(base: baseSize)) }) else {
+            throw ImageExportError.encodingFailed
+        }
         return image
     }
 
@@ -43,8 +42,16 @@ public enum AnnotationRenderer {
         let steps = document.stepNumbers
         /// Annotations drawn so far, which blur has to hide.
         var below: [Annotation] = []
+        let spotlights = document.annotations.filter { $0.kind == .spotlight && $0.id != hidden }
+        let dimming = min(max(document.spotlightDimming ?? CaptureDocument.defaultSpotlightDimming, 0), 1)
+        let lowestSpotlight = document.layers.first { $0.kind == .spotlight && $0.id != hidden }?.id
         func drawAll(_ annotations: [Annotation], in context: CGContext) {
             for annotation in annotations {
+                if annotation.kind == .spotlight {
+                    // All together, so one doesn't darken what another shows.
+                    if annotation.id == lowestSpotlight { draw(spotlights, over: size, dimming: dimming, in: context) }
+                    continue
+                }
                 context.saveGState()
                 if annotation.kind == .image {
                     if let image = annotation.imageName.flatMap({ images[$0] }) { draw(image, for: annotation, in: context) }
@@ -56,7 +63,7 @@ public enum AnnotationRenderer {
         }
         for annotation in document.layers where annotation.id != hidden {
             if annotation.kind == .blur {
-                drawBlur(annotation.rect, base: base, scale: scale, in: context, below: below.isEmpty ? nil : {
+                drawBlur(annotation, base: base, scale: scale, in: context, below: below.isEmpty ? nil : {
                     drawAll(below, in: $0)
                 })
             } else {
@@ -81,18 +88,28 @@ public enum AnnotationRenderer {
             context.strokeLineSegments(between: [annotation.start.cgPoint, annotation.end.cgPoint])
         case .arrow:
             drawArrow(annotation, in: context)
-        case .rectangle:
-            let radius = annotation.cornerRadius
-            if radius > 0 {
-                context.addPath(CGPath(
-                    roundedRect: annotation.rect, cornerWidth: radius, cornerHeight: radius, transform: nil
-                ))
-                context.strokePath()
-            } else {
-                context.stroke(annotation.rect)
+        case .rectangle, .ellipse:
+            let shape = outline(of: annotation)
+            if let fill = annotation.fillStyle, fill != .outline {
+                let opacity = min(max(annotation.fillOpacity ?? Annotation.defaultFillOpacity, 0), 1)
+                context.setFillColor(fill == .tinted ? color.copy(alpha: opacity) ?? color : color)
+                context.addPath(shape)
+                context.fillPath()
+                // Only the fill. Core Graphics would still draw a thin line.
+                if annotation.lineWidth <= 0 { break }
             }
-        case .ellipse:
-            context.strokeEllipse(in: annotation.rect)
+            context.setLineWidth(max(annotation.lineWidth, 1))
+            context.addPath(shape)
+            context.strokePath()
+        case .pencil:
+            context.addPath(annotation.path)
+            context.strokePath()
+        case .highlighter:
+            context.setStrokeColor(color.copy(alpha: 0.4) ?? color)
+            context.setLineWidth(annotation.strokeWidth)
+            context.setLineCap(.butt)
+            context.addPath(annotation.path)
+            context.strokePath()
         case .text:
             drawText(
                 annotation.text ?? "", at: annotation.start.cgPoint, fontSize: annotation.fontSize,
@@ -106,9 +123,32 @@ public enum AnnotationRenderer {
             let white = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
             let black = CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)
             drawText("\(step)", at: origin, fontSize: fontSize, color: isLight(color) ? black : white, in: context)
-        case .blur, .image:
+        case .blur, .image, .spotlight:
             break
         }
+    }
+
+    private static func outline(of annotation: Annotation) -> CGPath {
+        let rect = annotation.rect, radius = annotation.cornerRadius
+        if annotation.kind == .ellipse { return CGPath(ellipseIn: rect, transform: nil) }
+        guard radius > 0 else { return CGPath(rect: rect, transform: nil) }
+        return CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+    }
+
+    /// Darkens the capture, except for the spotlights.
+    private static func draw(_ spotlights: [Annotation], over size: CGSize, dimming: Double, in context: CGContext) {
+        context.saveGState()
+        context.clip(to: CGRect(origin: .zero, size: size))
+        context.beginTransparencyLayer(auxiliaryInfo: nil)
+        context.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 0, alpha: dimming))
+        context.fill(CGRect(origin: .zero, size: size))
+        context.setBlendMode(.clear)
+        for spotlight in spotlights {
+            context.addPath(outline(of: spotlight))
+            context.fillPath()
+        }
+        context.endTransparencyLayer()
+        context.restoreGState()
     }
 
     /// Draws an arrow on its own, for previews. Same expectations as `draw(_:base:images:in:hidden:)`.
@@ -201,7 +241,14 @@ public enum AnnotationRenderer {
             context.clip()
         }
         context.interpolationQuality = .high
-        draw(image, in: rect, context: context)
+        if let orientation = annotation.orientation {
+            context.translateBy(x: rect.midX, y: rect.midY)
+            orientation.apply(to: context)
+            let size = orientation.swapsSides ? CGSize(width: rect.height, height: rect.width) : rect.size
+            draw(image, in: CGRect(origin: CGPoint(x: -size.width / 2, y: -size.height / 2), size: size), context: context)
+        } else {
+            draw(image, in: rect, context: context)
+        }
         context.restoreGState()
     }
 
@@ -223,28 +270,35 @@ public enum AnnotationRenderer {
     /// Reduces the region to a few averaged blocks before enlarging it. The original detail is discarded,
     /// not just smeared, so it can't be recovered from the exported image.
     private static func drawBlur(
-        _ rect: CGRect, base: CGImage, scale: Double, in context: CGContext, below: ((CGContext) -> Void)?
+        _ annotation: Annotation, base: CGImage, scale: Double, in context: CGContext, below: ((CGContext) -> Void)?
     ) {
+        let rect = annotation.rect
         let pixels = CGRect(
             x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale
         ).integral.intersection(CGRect(x: 0, y: 0, width: base.width, height: base.height))
-        guard !pixels.isEmpty, let region = region(pixels, of: base, scale: scale, below: below)
-        else { return }
+        guard !pixels.isEmpty else { return }
+        let target = CGRect(
+            x: pixels.minX / scale, y: pixels.minY / scale, width: pixels.width / scale, height: pixels.height / scale
+        )
+        if annotation.blurStyle == .solid {
+            context.saveGState()
+            context.setFillColor(color(fromHex: annotation.colorHex))
+            context.fill(target)
+            context.restoreGState()
+            return
+        }
+        guard let region = region(pixels, of: base, scale: scale, below: below) else { return }
 
-        // Blocks of 12 to 40 points: larger than letters, including those in headings.
-        let block = min(max(min(pixels.width, pixels.height) / 2, 12 * scale), 40 * scale)
+        let block = annotation.blurBlock * scale
         let columns = max(1, Int((pixels.width / block).rounded()))
         let rows = max(1, Int((pixels.height / block).rounded()))
         guard let image = averaged(region, columns: columns, rows: rows) else { return }
 
-        let target = CGRect(
-            x: pixels.minX / scale, y: pixels.minY / scale, width: pixels.width / scale, height: pixels.height / scale
-        )
         context.saveGState()
         context.clip(to: target)
         // Without this, the original would show through transparent areas.
         context.clear(target)
-        context.interpolationQuality = .high
+        context.interpolationQuality = annotation.blurStyle == .pixelated ? .none : .high
         draw(image, in: target, context: context)
         context.restoreGState()
     }

@@ -1,4 +1,5 @@
 import AppKit
+import CommandSnapCore
 
 /// Menu bar shown while the editor is open.
 enum MainMenu {
@@ -14,8 +15,13 @@ enum MainMenu {
             item(String(localized: "Quit CommandSnap"), #selector(NSApplication.terminate(_:)), "q"),
         ])
         add(to: main, title: String(localized: "File"), items: [
+            item(String(localized: "Open Editable File…"), #selector(AppDelegate.openEditableFile), "o"),
+            .separator(),
             item(String(localized: "Add Image…"), #selector(EditorWindowController.addImage(_:)), "i", [.command, .shift]),
             item(String(localized: "Save"), #selector(EditorWindowController.saveDocument(_:)), "s"),
+            item(
+                String(localized: "Save as Editable File…"), #selector(EditorWindowController.saveEditableFile(_:)), "s", [.command, .shift]
+            ),
             .separator(),
             item(String(localized: "Close"), #selector(NSWindow.performClose(_:)), "w"),
         ])
@@ -29,6 +35,14 @@ enum MainMenu {
             item(String(localized: "Paste"), #selector(NSText.paste(_:)), "v"),
             item(String(localized: "Delete"), #selector(NSText.delete(_:))),
             item(String(localized: "Select All"), #selector(NSText.selectAll(_:)), "a"),
+        ])
+        add(to: main, title: String(localized: "Image"), items: [
+            item(Turn.left.title, #selector(EditorWindowController.rotateLeft(_:)), "l"),
+            item(Turn.right.title, #selector(EditorWindowController.rotateRight(_:)), "r"),
+            item(Turn.flipHorizontal.title, #selector(EditorWindowController.flipHorizontal(_:))),
+            item(Turn.flipVertical.title, #selector(EditorWindowController.flipVertical(_:))),
+            .separator(),
+            item(String(localized: "Resize Image…"), #selector(EditorWindowController.resizeImage(_:))),
         ])
         add(to: main, title: String(localized: "View"), items: [
             item(String(localized: "Zoom In"), #selector(CanvasView.zoomIn(_:)), "+"),

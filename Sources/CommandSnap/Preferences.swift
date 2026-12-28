@@ -5,6 +5,7 @@ import Observation
 /// What the editor was last set to, so the next capture opens the same way.
 struct EditorStyle: Codable, Equatable {
     static let defaultLineWidth = 5.0
+    static let defaultBlurIntensity = 0.5
 
     var tool = EditorTool.arrow
     var colorHex = "#FF3B30"
@@ -14,6 +15,26 @@ struct EditorStyle: Codable, Equatable {
     var imageCornerStyle: Annotation.CornerStyle?
     /// Each kind has its own, since it also sets the size of text and numbering.
     private var lineWidths: [String: Double] = [:]
+    var fillStyle: Annotation.FillStyle?
+    var fillOpacity: Double?
+    var blurStyle: Annotation.BlurStyle?
+    var spotlightDimming: Double?
+    var blurIntensity: Double?
+    /// Colors of the kinds that don't share the same one. A red highlighter or cover is rarely wanted.
+    private var ownColors: [String: String]?
+
+    private static let defaultOwnColors = [Annotation.Kind.highlighter: "#FFCC00", .blur: "#000000"]
+
+    subscript(color kind: Annotation.Kind) -> String {
+        get { Self.defaultOwnColors[kind].map { ownColors?[kind.rawValue] ?? $0 } ?? colorHex }
+        set {
+            if Self.defaultOwnColors[kind] == nil {
+                colorHex = newValue
+            } else {
+                ownColors = (ownColors ?? [:]).merging([kind.rawValue: newValue]) { $1 }
+            }
+        }
+    }
 
     subscript(lineWidth kind: Annotation.Kind) -> Double {
         get { lineWidths[kind.rawValue] ?? Self.defaultLineWidth }

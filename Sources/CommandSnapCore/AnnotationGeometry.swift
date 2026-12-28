@@ -12,8 +12,8 @@ extension Annotation {
         switch kind {
         case .arrow where arrowStyle == .curved: [.start, .end, .bend]
         case .arrow, .line: [.start, .end]
-        case .rectangle, .ellipse, .blur, .image: [.start, .end, .startXEndY, .endXStartY]
-        case .text, .step: []
+        case .rectangle, .ellipse, .blur, .image, .spotlight: [.start, .end, .startXEndY, .endXStartY]
+        case .text, .step, .pencil, .highlighter: []
         }
     }
 
@@ -79,6 +79,53 @@ extension Annotation {
     public mutating func translate(by offset: CGSize) {
         start = Point(x: start.x + offset.width, y: start.y + offset.height)
         end = Point(x: end.x + offset.width, y: end.y + offset.height)
+        points = points?.map { Point(x: $0.x + offset.width, y: $0.y + offset.height) }
+    }
+
+    public var isFreehand: Bool { kind == .pencil || kind == .highlighter }
+
+    /// Adds a point to a freehand drawing, unless it is too close to the last one.
+    public mutating func extend(to point: CGPoint, spacing: Double) {
+        let points = points ?? [start]
+        guard let last = points.last, hypot(point.x - last.x, point.y - last.y) >= spacing else { return }
+        self.points = points + [Point(point)]
+        end = Point(point)
+    }
+
+    /// Makes a freehand drawing a straight line.
+    public mutating func straighten(to point: CGPoint) {
+        points = [start, Point(point)]
+        end = Point(point)
+    }
+
+    /// Thickness on the image: a highlighter has to cover a line of text.
+    public var strokeWidth: Double { kind == .highlighter ? lineWidth * 3 + 5 : lineWidth }
+
+    /// Freehand drawing, with its corners smoothed out.
+    var path: CGPath {
+        let path = CGMutablePath(), points = (points ?? [start, end]).map(\.cgPoint)
+        guard let first = points.first else { return path }
+        path.move(to: first)
+        for (point, next) in zip(points.dropFirst(), points.dropFirst(2)) {
+            path.addQuadCurve(to: CGPoint(x: (point.x + next.x) / 2, y: (point.y + next.y) / 2), control: point)
+        }
+        path.addLine(to: points.last ?? first)
+        return path
+    }
+
+    /// Even the weakest blur uses blocks larger than the letters of regular text, so it can't be made out or recovered.
+    private static let blurBlocks = 12.0...60.0
+
+    /// Side of the blocks that make up the blur, in points.
+    var blurBlock: Double {
+        let range = Self.blurBlocks
+        guard let blurIntensity else { return min(max(min(rect.width, rect.height) / 2, range.lowerBound), 40) }
+        return range.lowerBound + min(max(blurIntensity, 0), 1) * (range.upperBound - range.lowerBound)
+    }
+
+    /// Intensity in use, even if it adapts to the area.
+    public var effectiveBlurIntensity: Double {
+        (blurBlock - Self.blurBlocks.lowerBound) / (Self.blurBlocks.upperBound - Self.blurBlocks.lowerBound)
     }
 
     /// Rectangle between `start` and `end`.
@@ -100,6 +147,8 @@ extension Annotation {
             CGRect(origin: start.cgPoint, size: AnnotationRenderer.textSize(text ?? "", fontSize: fontSize))
         case .step:
             CGRect(x: start.x, y: start.y, width: 0, height: 0).insetBy(dx: -stepRadius, dy: -stepRadius)
+        case .pencil, .highlighter:
+            path.boundingBoxOfPath
         default:
             rect
         }
@@ -113,11 +162,13 @@ extension Annotation {
         let visible = layers[(picture.map { $0 + 1 } ?? 0)...]
         return visible.last { $0.isStroke(at: point, tolerance: tolerance) }
             ?? picture.map { layers[$0] }
-            ?? visible.last { $0.bounds.contains(point) && $0.kind != .arrow && $0.kind != .line }
+            ?? visible.last { $0.bounds.contains(point) && $0.hasInside }
     }
 
+    private var hasInside: Bool { kind != .arrow && kind != .line && !isFreehand }
+
     private func isStroke(at point: CGPoint, tolerance: Double) -> Bool {
-        let reach = tolerance + lineWidth / 2
+        let reach = tolerance + strokeWidth / 2
         switch kind {
         case .arrow where arrowStyle == .curved:
             return (0..<24).contains {
@@ -127,12 +178,16 @@ extension Annotation {
             }
         case .arrow, .line:
             return Self.distance(from: point, toSegment: start.cgPoint, end.cgPoint) <= reach
+        case .pencil, .highlighter:
+            let points = (points ?? [start, end]).map(\.cgPoint)
+            return zip(points, points.dropFirst()).contains { Self.distance(from: point, toSegment: $0, $1) <= reach }
         case .rectangle, .ellipse:
+            if fillStyle == .solid { return rect.insetBy(dx: -reach, dy: -reach).contains(point) }
             let inner = rect.insetBy(dx: reach, dy: reach)
             return rect.insetBy(dx: -reach, dy: -reach).contains(point) && (inner.isNull || !inner.contains(point))
         case .text, .step:
             return bounds.insetBy(dx: -tolerance, dy: -tolerance).contains(point)
-        case .blur, .image:
+        case .blur, .image, .spotlight:
             return false
         }
     }
@@ -149,7 +204,7 @@ extension Annotation {
     public static func constrain(_ point: CGPoint, from origin: CGPoint, kind: Kind) -> CGPoint {
         let dx = point.x - origin.x, dy = point.y - origin.y
         switch kind {
-        case .arrow, .line:
+        case .arrow, .line, .pencil, .highlighter:
             let step = Double.pi / 4
             let angle = (atan2(dy, dx) / step).rounded() * step
             let length = hypot(dx, dy)

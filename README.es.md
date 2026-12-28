@@ -55,13 +55,20 @@ Los atajos predeterminados de captura son los mismos de las capturas nativas de 
 | V | Seleccionar | T | Texto |
 | A | Flecha | N | Numeración |
 | L | Línea | B | Desenfoque |
-| R | Rectángulo | C | Recortar |
-| O | Elipse | | |
+| P | Lápiz | S | Foco |
+| H | Resaltador | C | Recortar |
+| R | Rectángulo | O | Elipse |
 
+- Haz doble clic en la imagen para volver a Seleccionar desde cualquier herramienta. Al recortar, aplica el recorte.
 - Mantén pulsada **Mayúsculas** al dibujar para obtener cuadrados, círculos y ángulos de 45°.
 - En el texto, **Intro** termina y **Mayúsculas + Intro** inserta un salto de línea. Haz doble clic con Seleccionar para volver a editarlo.
 - Las flechas tienen cuatro estilos: recta, doble, curva y afinada. Arrastra el control central de la flecha curva para doblarla.
 - Para añadir otra imagen, pégala con **⌘V**, arrástrala al editor o pulsa **⇧⌘I**. Arrastra una esquina para cambiar su tamaño. El desenfoque aplicado sobre una imagen añadida también la oculta.
+- Los rectángulos y las elipses pueden tener solo el contorno, relleno translúcido (con la opacidad que elijas) o sólido. Pon el grosor en 0 para quitar el contorno de una forma rellena. Mantén pulsada **Mayúsculas** con el lápiz o el resaltador para trazar una línea recta.
+- El desenfoque tiene tres estilos: suave, pixelado y franja sólida del color que elijas. Ajusta la intensidad en la barra inferior; el texto grande necesita más. Todos descartan lo que hay debajo en la imagen exportada.
+- El foco oscurece todo lo que lo rodea. Añade tantos como necesites y ajusta la intensidad en la barra inferior.
+- Gira con **⌘L** y **⌘R**, o refleja la imagen desde la barra inferior. Haz clic en el tamaño, al lado, para cambiar el de la imagen final.
+- **⇧⌘S** guarda un archivo editable, para continuar más tarde o en otro Mac. Conserva la imagen original, incluso lo que desenfocaste o recortaste; si hay algo privado, comparte una imagen normal.
 - Haz clic derecho en un elemento para subirlo o bajarlo de capa. **Capas** los muestra todos, incluso los que están ocultos detrás de otros.
 - Usa el zoom con los controles de la barra inferior, con el gesto de pellizcar o con **⌘ + desplazamiento**. **⌘0** muestra el tamaño real y **⌘9** ajusta a la ventana.
 - **⌘C** copia, **⌘S** guarda y **⌘Z** deshace. **Listo** (**⌘Intro**) cierra el editor y devuelve la miniatura con tus cambios.

@@ -55,13 +55,20 @@ Os atalhos padrão de captura são os mesmos da captura nativa do macOS, que tem
 | V | Selecionar | T | Texto |
 | A | Seta | N | Numeração |
 | L | Linha | B | Desfoque |
-| R | Retângulo | C | Recortar |
-| O | Elipse | | |
+| P | Lápis | S | Holofote |
+| H | Marca-texto | C | Recortar |
+| R | Retângulo | O | Elipse |
 
+- Clique duas vezes na imagem para voltar a Selecionar a partir de qualquer ferramenta. No recorte, isso aplica o corte.
 - **Shift** ao desenhar mantém quadrados, círculos e ângulos de 45°.
 - No texto, **Return** conclui e **Shift + Return** quebra a linha. Dois cliques com Selecionar editam de novo.
 - As setas têm quatro estilos: reta, dupla, curva e afunilada. Arraste a alça do meio da seta curva para dobrá-la.
 - Para adicionar outra imagem, cole com **⌘V**, arraste para o editor ou pressione **⇧⌘I**. Arraste um canto para redimensionar. O desfoque feito por cima de uma imagem adicionada também a esconde.
+- Retângulos e elipses podem ter só o contorno, preenchimento translúcido (com a opacidade que você escolher) ou sólido. Deixe a espessura em 0 para tirar o contorno de uma forma preenchida. Segure **Shift** com o lápis ou o marca-texto para fazer uma linha reta.
+- O desfoque tem três estilos: suave, quadriculado e tarja sólida na cor que você escolher. Ajuste a intensidade na barra inferior; textos grandes precisam de mais. Todos descartam o que está embaixo na imagem exportada.
+- O holofote escurece tudo ao redor dele. Adicione quantos precisar e ajuste a intensidade na barra inferior.
+- Gire com **⌘L** e **⌘R**, ou espelhe a imagem pela barra inferior. Clique no tamanho, ao lado, para redimensionar a imagem final.
+- **⇧⌘S** salva um arquivo editável, para continuar depois ou em outro Mac. Ele guarda a imagem original, inclusive o que você desfocou ou recortou; se houver algo privado, compartilhe uma imagem comum.
 - Clique com o botão direito em um item para subir ou descer a camada dele. **Camadas** lista todos, até os que estão escondidos atrás de outros.
 - Dê zoom pelos controles da barra inferior, com o gesto de pinça ou com **⌘ + rolagem**. **⌘0** mostra o tamanho real e **⌘9** ajusta à janela.
 - **⌘C** copia, **⌘S** salva e **⌘Z** desfaz. **Concluído** (**⌘Return**) fecha o editor e traz de volta a miniatura com as edições.

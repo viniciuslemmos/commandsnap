@@ -65,7 +65,7 @@ enum LayerMenu {
             NSImage(systemSymbolName: $0.symbol, accessibilityDescription: nil)
         }
         // The color tells apart annotations of the same kind.
-        guard annotation.kind != .blur else { return symbol }
+        guard annotation.kind != .spotlight, annotation.kind != .blur || annotation.blurStyle == .solid else { return symbol }
         return symbol?.withSymbolConfiguration(.init(paletteColors: [NSColor(hex: annotation.colorHex)]))
     }
 

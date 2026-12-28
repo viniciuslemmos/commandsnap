@@ -3,6 +3,15 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key><string>CommandSnap Capture</string>
+			<key>CFBundleTypeRole</key><string>Editor</string>
+			<key>LSHandlerRank</key><string>Owner</string>
+			<key>LSItemContentTypes</key><array><string>app.commandsnap.capture</string></array>
+		</dict>
+	</array>
 	<key>CFBundleExecutable</key><string>CommandSnap</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
 	<key>CFBundleIconName</key><string>AppIcon</string>
@@ -16,5 +25,15 @@
 	<key>LSUIElement</key><true/>
 	<key>NSAccentColorName</key><string>AccentColor</string>
 	<key>NSHumanReadableCopyright</key><string>Free software under the GPLv3 license.</string>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key><string>app.commandsnap.capture</string>
+			<key>UTTypeDescription</key><string>CommandSnap Capture</string>
+			<key>UTTypeConformsTo</key><array><string>public.data</string><string>public.content</string></array>
+			<key>UTTypeTagSpecification</key>
+			<dict><key>public.filename-extension</key><array><string>commandsnap</string></array></dict>
+		</dict>
+	</array>
 </dict>
 </plist>
