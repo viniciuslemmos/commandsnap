@@ -60,6 +60,39 @@ extension Annotation.ArrowStyle {
     }
 }
 
+extension Annotation.TextStyle {
+    var title: String {
+        switch self {
+        case .plain: String(localized: "Plain Text")
+        case .outlined: String(localized: "Outlined Text")
+        case .filled: String(localized: "Text on Color")
+        case .card: String(localized: "Color on a Card")
+        case .serif: String(localized: "Serif Text")
+        case .monospaced: String(localized: "Monospaced Text")
+        case .handwritten: String(localized: "Handwritten Text")
+        }
+    }
+
+    var icon: NSImage {
+        templateIcon { rect in
+            guard let context = NSGraphicsContext.current?.cgContext else { return }
+            let hasBox = self == .filled || self == .card
+            let font = AnnotationRenderer.font(size: hasBox ? 10 : 12, style: self) as NSFont
+            var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.black]
+            if self == .outlined { attributes[.strokeWidth] = 8 }
+            let text = NSAttributedString(string: "Aa", attributes: attributes)
+            let size = text.size(), box = NSBezierPath(roundedRect: rect.insetBy(dx: 1, dy: 0.75), xRadius: 3, yRadius: 3)
+            // The letters are cut out of the box.
+            context.beginTransparencyLayer(auxiliaryInfo: nil)
+            if self == .filled { box.fill() }
+            if self == .card { box.stroke() }
+            if self == .filled { context.setBlendMode(.destinationOut) }
+            text.draw(at: NSPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2))
+            context.endTransparencyLayer()
+        }
+    }
+}
+
 extension Annotation.CornerStyle {
     var title: String {
         switch self {

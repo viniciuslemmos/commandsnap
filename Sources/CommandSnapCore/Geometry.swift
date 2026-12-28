@@ -42,6 +42,17 @@ public enum Geometry {
         )
     }
 
+    /// The same as below, at the bottom-right corner when `trailing`.
+    public static func column(
+        _ size: CGSize, in area: CGRect, margin: CGFloat, spacing: CGFloat, avoiding obstacles: [CGRect], trailing: Bool
+    ) -> CGRect {
+        guard trailing else { return column(size, in: area, margin: margin, spacing: spacing, avoiding: obstacles) }
+        func mirrored(_ rect: CGRect) -> CGRect {
+            CGRect(x: area.minX + area.maxX - rect.maxX, y: rect.minY, width: rect.width, height: rect.height)
+        }
+        return mirrored(column(size, in: area, margin: margin, spacing: spacing, avoiding: obstacles.map(mirrored)))
+    }
+
     /// Place for a column of the given size at the bottom-left corner, above or below any `obstacles`.
     /// Shorter than requested when there isn't enough room; moves to the right when most of the height is taken.
     public static func column(

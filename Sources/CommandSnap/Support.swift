@@ -10,8 +10,18 @@ enum AppFolders {
 
     static var savedMessage: String { String(localized: "Saved to \(saved.displayName)") }
 
-    /// Saves to the chosen folder without overwriting existing files.
-    static func save(png data: Data, named fileName: String) throws -> URL {
+    /// Saves to the chosen folder, in the chosen format, without overwriting existing files.
+    /// - Parameter previous: file saved before with the same image, to update instead of creating another one.
+    static func save(png data: Data, named fileName: String, replacing previous: URL? = nil) throws -> URL {
+        let preferences = Preferences.shared
+        let data = preferences.imageFormat == .jpeg
+            ? try ImageExport.jpeg(fromPNG: data, quality: preferences.jpegQuality) : data
+        let fileName = preferences.imageFormat.fileName(for: fileName)
+        // Unless the format changed since then.
+        if let previous, previous.pathExtension == (fileName as NSString).pathExtension {
+            try data.write(to: previous, options: .atomic)
+            return previous
+        }
         try FileManager.default.createDirectory(at: saved, withIntermediateDirectories: true)
         let url = FileNaming.availableURL(for: fileName, in: saved)
         try data.write(to: url, options: .withoutOverwriting)

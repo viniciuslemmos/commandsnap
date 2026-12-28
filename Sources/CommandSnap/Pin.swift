@@ -8,6 +8,12 @@ final class PinPresenter {
 
     var isEmpty: Bool { panels.isEmpty }
 
+    /// Whether clicks go through any of them.
+    var hasClickThrough: Bool { panels.values.contains { $0.ignoresMouseEvents } }
+
+    /// They can't be clicked to undo it, so this comes from the menu bar.
+    func restoreClicks() { panels.values.forEach { $0.ignoresMouseEvents = false } }
+
     /// Pinning the same capture again updates it in place.
     func pin(_ capture: StoredCapture, image: CGImage, data: Data, onEdit: @escaping () -> Void) {
         let id = capture.document.id
@@ -180,6 +186,7 @@ final class PinView: NSView {
             item.state = value == 1 ? .on : .off
         }
         opacity.submenu = submenu
+        add(String(localized: "Let Clicks Through"), "cursorarrow.slash", #selector(letClicksThrough), to: menu)
         menu.addItem(.separator())
         add(String(localized: "Close"), "xmark", #selector(closePin), to: menu)
         return menu
@@ -209,6 +216,19 @@ final class PinView: NSView {
 
     @objc private func edit() { onEdit?() }
     @objc private func closePin() { onClose?() }
+
+    @objc private func letClicksThrough() {
+        guard let window else { return }
+        window.ignoresMouseEvents = true
+        // The pointer no longer leaves it.
+        closeButton.isHidden = true
+        NoticePresenter.shared.show(.init(
+            title: String(localized: "Clicks now go through the image"),
+            detail: String(localized: "To use it again, choose Make Pinned Captures Clickable from the CommandSnap menu."),
+            symbol: "cursorarrow.slash",
+            action: .init(title: String(localized: "Undo")) { [weak window] in window?.ignoresMouseEvents = false }
+        ), for: .seconds(8))
+    }
 
     @objc private func showActualSize() {
         guard let frame = window?.frame else { return }

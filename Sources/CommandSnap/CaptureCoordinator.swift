@@ -106,7 +106,7 @@ final class CaptureCoordinator {
         )
     }
 
-    /// Opens captures saved as editable files. Each one becomes a new capture in the history.
+    /// Opens images and captures saved as editable files. Each one becomes a new item in the history.
     func open(_ files: [URL]) {
         Task {
             for file in files {
@@ -123,7 +123,23 @@ final class CaptureCoordinator {
         }
     }
 
+    /// Opens an image that comes from the Shortcuts app.
+    func open(_ image: Data, fileName: String) {
+        Task {
+            do {
+                edit(try await store.importImage(image, fileName: fileName))
+            } catch {
+                Alerts.show(
+                    title: String(localized: "Couldn’t open “\(fileName)”"), message: CaptureFiles.message(for: error)
+                )
+            }
+            refreshRecent()
+        }
+    }
+
     var hasPins: Bool { !pins.isEmpty || thumbnails.hasPinned }
+    var hasClickThroughPins: Bool { pins.hasClickThrough }
+    func makePinsClickable() { pins.restoreClicks() }
     func closePins() {
         pins.closeAll()
         thumbnails.closePinned()

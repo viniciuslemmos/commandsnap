@@ -15,7 +15,7 @@ enum MainMenu {
             item(String(localized: "Quit CommandSnap"), #selector(NSApplication.terminate(_:)), "q"),
         ])
         add(to: main, title: String(localized: "File"), items: [
-            item(String(localized: "Open Editable File…"), #selector(AppDelegate.openEditableFile), "o"),
+            item(String(localized: "Open Image…"), #selector(AppDelegate.openFiles), "o"),
             item(String(localized: "History…"), #selector(AppDelegate.showHistory), "y"),
             .separator(),
             item(String(localized: "Add Image…"), #selector(EditorWindowController.addImage(_:)), "i", [.command, .shift]),

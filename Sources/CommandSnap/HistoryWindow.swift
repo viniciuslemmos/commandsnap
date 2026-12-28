@@ -3,7 +3,7 @@ import CommandSnapCore
 import SwiftUI
 
 extension CaptureKind {
-    static let filters: [CaptureKind] = [.area, .window, .screen, .scrolling]
+    static let filters: [CaptureKind] = [.area, .window, .screen, .scrolling, .file]
 
     var title: String {
         switch self {
@@ -11,6 +11,7 @@ extension CaptureKind {
         case .window: String(localized: "Window")
         case .screen: String(localized: "Screen")
         case .scrolling: String(localized: "Scrolling")
+        case .file: String(localized: "File")
         }
     }
 
@@ -20,6 +21,7 @@ extension CaptureKind {
         case .window: CaptureCommand.window.symbol
         case .screen: CaptureCommand.screen.symbol
         case .scrolling: CaptureCommand.scrolling.symbol
+        case .file: "photo"
         }
     }
 }
@@ -46,7 +48,7 @@ final class HistoryModel {
     private static func searchableText(of capture: StoredCapture) -> String {
         let metadata = capture.document.metadata
         let texts = [
-            metadata.source?.appName, metadata.source?.windowTitle,
+            metadata.origin, metadata.source?.windowTitle,
             metadata.capturedAt.formatted(date: .long, time: .shortened),
         ] + capture.document.annotations.map(\.text)
         return texts.compactMap(\.self).joined(separator: "\n")
@@ -121,7 +123,7 @@ struct HistoryView: View {
                     )
                 }
             }
-            .frame(minWidth: 760, minHeight: 360)
+            .frame(minWidth: 920, minHeight: 360)
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Picker("Kind", selection: $model.kind) {
@@ -475,8 +477,8 @@ final class HistoryItem: NSCollectionViewItem {
 
     func show(_ capture: StoredCapture, preview: @escaping (StoredCapture) async -> NSImage?) {
         let metadata = capture.document.metadata
-        name.stringValue = metadata.source?.appName ?? metadata.kind.title
-        view.toolTip = metadata.source?.windowTitle
+        name.stringValue = metadata.origin ?? metadata.kind.title
+        view.toolTip = metadata.source?.windowTitle ?? metadata.fileName
         detail.stringValue = metadata.capturedAt.formatted(date: .omitted, time: .shortened)
         icon.image = NSImage(systemSymbolName: metadata.kind.symbol, accessibilityDescription: metadata.kind.title)
         view.setAccessibilityLabel([

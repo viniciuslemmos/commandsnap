@@ -21,10 +21,12 @@
 - Copy text from anything on screen, read on your Mac with Apple's text recognition
 - Floating thumbnail to edit, copy, save or drag into another app
 - Editor with arrows, lines, shapes, text, numbering, blur and crop
+- Open any image from your Mac in the editor, from the menu or with **Open With**
 - Annotations stay editable: reopen a recent capture and pick up where you left off
 - Backgrounds, margins, rounded corners and shadow for captures you are going to share
 - Local history you can search and filter, with the app and window each capture came from
-- Settings for shortcuts, the save folder, history size and opening at login
+- Settings for shortcuts, the save folder, PNG or JPEG, the thumbnail, history size and opening at login
+- Actions for the Shortcuts app
 - English, Portuguese and Spanish, following your Mac's language
 
 | Shortcut | Action |
@@ -65,7 +67,9 @@ The default capture shortcuts are the same as those of the built-in macOS screen
 - Double-click the image to go back to Select from any tool. While cropping, it applies the crop.
 - Hold **Shift** while drawing for squares, circles and 45° angles.
 - In text, **Return** finishes and **Shift-Return** inserts a line break. Double-click with Select to edit it again.
+- Text comes in seven styles: plain, outlined, on a colored box, on a contrasting box, serif, monospaced and handwritten. Choose one in the bottom bar.
 - Arrows come in four styles: straight, double, curved and tapered. Drag the middle handle of a curved arrow to bend it.
+- To edit an image you already have, choose **Open Image…** from the menu bar menu (**⌘O** in the editor), or right-click it in the Finder and choose **Open With › CommandSnap**. It opens editable files too. Your original file never changes: the editor works on a copy, kept in the history.
 - To add another image, paste it with **⌘V**, drag it into the editor or press **⇧⌘I**. Drag a corner to resize it. Blur drawn over an added image hides it too.
 - Rectangles and ellipses can be an outline, translucent (with the opacity you choose) or solid. Set the thickness to 0 to remove the outline of a filled shape. Hold **Shift** with the pencil or the highlighter for a straight line.
 - Blur comes in three styles: soft, pixelated and a solid cover in the color you choose. Set the strength in the bottom bar; large text needs more. All of them discard what is underneath in the exported image.
@@ -89,6 +93,10 @@ The first time CommandSnap opens, and again after a macOS update, macOS prepares
 
 Choose **History…** from the menu bar menu, or press **⌘Y** in the editor, to see your captures by day. Filter them by kind, or search by app, window title, date or the text you added. Double-click to edit, drag into another app, or right-click to copy, save, pin, show in the Finder or delete.
 
+## Thumbnail
+
+In **Settings › Thumbnail**, choose the side of the screen, the size and whether it closes on its own after a while. It waits while the pointer is over it, and pinned thumbnails never close by themselves. To close one yourself, swipe it off the screen with two fingers.
+
 ## Pin to the screen
 
 Click **Pin Thumbnail** to keep the thumbnail on screen after you copy or save, until you close it. Drag its edge to move it.
@@ -98,6 +106,7 @@ To keep the capture itself above other windows, click **Pin to Screen** in the e
 - Drag to move it. Scroll, pinch or drag an edge to resize it.
 - Right-click for more: copy, save, edit, actual size and opacity.
 - Double-click to edit, and click the X to close. **Close Pinned Captures**, in the menu bar menu, closes them all.
+- **Let Clicks Through**, in the right-click menu, makes clicks reach whatever is behind the capture. To undo it, choose **Make Pinned Captures Clickable** from the menu bar menu.
 
 ## Install
 
@@ -106,6 +115,10 @@ To keep the capture itself above other windows, click **Pin to Screen** in the e
 3. When macOS asks, turn on CommandSnap in **System Settings › Privacy & Security › Screen & System Audio Recording**, then reopen the app.
 
 The app is signed and checked by Apple. It can look for new versions on its own if you allow it, or whenever you choose **Check for Updates…** from the menu.
+
+## Shortcuts app
+
+CommandSnap adds two actions to the Shortcuts app: **Capture**, which starts any kind of capture, and **Edit Image**, which opens an image in the editor. Use them in your own automations, or run them with Siri or Spotlight.
 
 ## Build
 

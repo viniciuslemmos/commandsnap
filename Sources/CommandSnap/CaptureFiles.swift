@@ -6,22 +6,32 @@ extension UTType {
     static let commandSnapCapture = UTType(exportedAs: CaptureFile.typeIdentifier)
 }
 
-/// Reads and writes captures as files that stay editable.
+/// Opens images and captures saved as editable files, and writes the latter.
 enum CaptureFiles {
     static func choose() -> [URL] {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.commandSnapCapture]
+        panel.allowedContentTypes = ImageFile.types + [.commandSnapCapture]
         panel.allowsMultipleSelection = true
         NSApp.activate()
         return panel.runModal() == .OK ? panel.urls : []
     }
 
     static func open(_ url: URL, in store: CaptureStore) async throws -> StoredCapture {
-        try await store.importFile(try await read(url))
+        let data = try await read(url)
+        guard isImage(url) else { return try await store.importFile(data) }
+        return try await store.importImage(data, fileName: url.lastPathComponent)
+    }
+
+    private static func isImage(_ url: URL) -> Bool {
+        let type = (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType ?? UTType(filenameExtension: url.pathExtension)
+        return type?.conforms(to: .image) ?? false
     }
 
     static func message(for error: Error) -> String {
-        switch error as? CaptureFile.ReadingError {
+        if error is ImageFile.ReadingError {
+            return String(localized: "The file is damaged or isn’t an image CommandSnap can open.")
+        }
+        return switch error as? CaptureFile.ReadingError {
         case .damaged: String(localized: "The file is damaged or isn’t a CommandSnap capture.")
         case .newerVersion: String(localized: "The file was created by a newer version of CommandSnap.")
         case nil: error.localizedDescription

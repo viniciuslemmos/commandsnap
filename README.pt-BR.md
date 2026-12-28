@@ -21,10 +21,12 @@
 - Cópia de texto de qualquer parte da tela, lido no próprio Mac com o reconhecimento de texto da Apple
 - Miniatura flutuante para editar, copiar, salvar ou arrastar para outro app
 - Editor com setas, linhas, formas, texto, numeração, desfoque e recorte
+- Abra qualquer imagem do Mac no editor, pelo menu ou com **Abrir Com**
 - Anotações sempre editáveis: reabra uma captura recente e continue de onde parou
 - Fundos, margens, cantos arredondados e sombra para as capturas que você vai compartilhar
 - Histórico local com busca e filtro, com o app e a janela de origem de cada captura
-- Ajustes de atalhos, pasta das capturas, tamanho do histórico e abertura ao iniciar a sessão
+- Ajustes de atalhos, pasta das capturas, PNG ou JPEG, miniatura, tamanho do histórico e abertura ao iniciar a sessão
+- Ações para o app Atalhos
 - Inglês, português e espanhol, conforme o idioma do seu Mac
 
 | Atalho | Ação |
@@ -65,7 +67,9 @@ Os atalhos padrão de captura são os mesmos da captura nativa do macOS, que tem
 - Clique duas vezes na imagem para voltar a Selecionar a partir de qualquer ferramenta. No recorte, isso aplica o corte.
 - **Shift** ao desenhar mantém quadrados, círculos e ângulos de 45°.
 - No texto, **Return** conclui e **Shift + Return** quebra a linha. Dois cliques com Selecionar editam de novo.
+- O texto tem sete estilos: simples, com contorno, em caixa colorida, em caixa de contraste, com serifa, monoespaçado e manuscrito. Escolha na barra inferior.
 - As setas têm quatro estilos: reta, dupla, curva e afunilada. Arraste a alça do meio da seta curva para dobrá-la.
+- Para editar uma imagem que você já tem, escolha **Abrir Imagem…** no menu do CommandSnap (**⌘O** no editor), ou clique nela com o botão direito no Finder e escolha **Abrir Com › CommandSnap**. Também abre arquivos editáveis. O arquivo original nunca muda: o editor trabalha em uma cópia, que fica no histórico.
 - Para adicionar outra imagem, cole com **⌘V**, arraste para o editor ou pressione **⇧⌘I**. Arraste um canto para redimensionar. O desfoque feito por cima de uma imagem adicionada também a esconde.
 - Retângulos e elipses podem ter só o contorno, preenchimento translúcido (com a opacidade que você escolher) ou sólido. Deixe a espessura em 0 para tirar o contorno de uma forma preenchida. Segure **Shift** com o lápis ou o marca-texto para fazer uma linha reta.
 - O desfoque tem três estilos: suave, quadriculado e tarja sólida na cor que você escolher. Ajuste a intensidade na barra inferior; textos grandes precisam de mais. Todos descartam o que está embaixo na imagem exportada.
@@ -89,6 +93,10 @@ Na primeira vez que o CommandSnap abre, e de novo após uma atualização do mac
 
 Escolha **Histórico…** no menu da barra de menus, ou pressione **⌘Y** no editor, para ver suas capturas por dia. Filtre por tipo ou busque pelo app, título da janela, data ou texto que você escreveu. Clique duas vezes para editar, arraste para outro app ou use o botão direito para copiar, salvar, fixar, mostrar no Finder ou apagar.
 
+## Miniatura
+
+Em **Ajustes › Miniatura**, escolha o lado da tela, o tamanho e se ela fecha sozinha depois de um tempo. Ela espera enquanto o ponteiro estiver em cima, e miniaturas fixadas nunca fecham sozinhas. Para fechar uma, deslize-a para fora da tela com dois dedos.
+
 ## Fixar na tela
 
 Clique em **Fixar Miniatura** para manter a miniatura na tela depois de copiar ou salvar, até você fechá-la. Arraste pela borda para mover.
@@ -98,6 +106,7 @@ Para manter a própria captura por cima das outras janelas, clique em **Fixar na
 - Arraste para mover. Role, use o gesto de pinça ou arraste uma borda para mudar o tamanho.
 - Clique com o botão direito para copiar, salvar, editar, ver no tamanho real ou mudar a opacidade.
 - Dois cliques editam, e o X fecha. **Fechar Capturas Fixadas**, no menu da barra de menus, fecha todas.
+- **Deixar Cliques Passarem**, no menu do botão direito, faz os cliques chegarem ao que está atrás da captura. Para desfazer, escolha **Tornar Capturas Fixadas Clicáveis** no menu da barra de menus.
 
 ## Instalar
 
@@ -106,6 +115,10 @@ Para manter a própria captura por cima das outras janelas, clique em **Fixar na
 3. Quando o macOS pedir, ative o CommandSnap em **Ajustes do Sistema › Privacidade e Segurança › Gravação do Áudio do Sistema e da Tela** e abra o app novamente.
 
 O app é assinado e verificado pela Apple. Ele pode buscar novas versões sozinho, se você permitir, ou quando você escolher **Buscar Atualizações…** no menu.
+
+## App Atalhos
+
+O CommandSnap adiciona duas ações ao app Atalhos: **Captura**, que inicia qualquer tipo de captura, e **Editar Imagem**, que abre uma imagem no editor. Use nas suas automações, ou execute com a Siri ou o Spotlight.
 
 ## Compilar
 

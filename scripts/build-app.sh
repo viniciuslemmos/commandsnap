@@ -47,6 +47,27 @@ for catalog in Resources/*.xcstrings; do
     xcrun xcstringstool compile "$catalog" --output-directory "$app/Contents/Resources"
 done
 
+# Actions for the Shortcuts app. Xcode does this for its projects; here, from the only file that has any.
+intents="build/intents"
+mkdir -p "$intents"
+toolchain="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain"
+sdk="$(xcrun --sdk macosx --show-sdk-path)"
+echo '["AppIntent", "AppEnum"]' > "$intents/protocols.json"
+echo "$PWD/Sources/CommandSnap/Intents.swift" > "$intents/sources.txt"
+echo "$PWD/$intents/Intents.swiftconstvalues" > "$intents/values.txt"
+xcrun swiftc -c -module-name CommandSnap -swift-version 6 -default-isolation MainActor -parse-as-library \
+    -sdk "$sdk" -target arm64-apple-macos14.0 -emit-const-values-path "$intents/Intents.swiftconstvalues" \
+    -Xfrontend -const-gather-protocols-file -Xfrontend "$intents/protocols.json" \
+    Sources/CommandSnap/Intents.swift -o "$intents/Intents.o"
+xcrun appintentsmetadataprocessor --output "$app/Contents/Resources" --toolchain-dir "$toolchain" --sdk-root "$sdk" \
+    --module-name CommandSnap --xcode-version "$(xcodebuild -version | awk '/Build/ {print $3}')" \
+    --platform-family macOS --deployment-target 14.0 --target-triple arm64-apple-macos14.0 \
+    --source-file-list "$intents/sources.txt" --swift-const-vals-list "$intents/values.txt" --force >/dev/null 2>&1
+if ! grep -q CaptureIntent "$app/Contents/Resources/Metadata.appintents/extract.actionsdata"; then
+    echo "The actions for the Shortcuts app are missing." >&2
+    exit 1
+fi
+
 # App icon and accent color (AppIcon.icns and Assets.car).
 xcrun actool Resources/Assets.xcassets --compile "$app/Contents/Resources" \
     --app-icon AppIcon --accent-color AccentColor \

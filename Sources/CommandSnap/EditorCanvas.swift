@@ -254,6 +254,9 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         AnnotationRenderer.draw(
             document, base: model.base, images: model.images, in: context, hidden: editedText?.id
         )
+        if let editedText, let textView {
+            AnnotationRenderer.drawTextOutline(of: editedText, text: textView.string, in: context)
+        }
         context.restoreGState()
 
         if model.tool == .crop, let crop = model.cropDraft {
@@ -527,13 +530,28 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         guard let textView, var annotation = editedText else { return }
         annotation.lineWidth = model.lineWidth
         annotation.colorHex = model.colorHex
+        annotation.textStyle = model.textStyle
         editedText = annotation
-        let color = NSColor(hex: annotation.colorHex)
-        textView.font = AnnotationRenderer.font(size: annotation.fontSize) as NSFont
+        let style = annotation.textStyle ?? .plain
+        let look = AnnotationRenderer.textLook(style, colorHex: annotation.colorHex)
+        let color = NSColor(cgColor: look.text) ?? .labelColor
+        let font = AnnotationRenderer.font(size: annotation.fontSize, style: style) as NSFont
+        textView.font = font
         textView.textColor = color
         textView.insertionPointColor = color
+        textView.textContainerInset = annotation.textPadding
+        textView.wantsLayer = true
+        textView.layer?.backgroundColor = look.box
+        textView.layer?.cornerRadius = look.box == nil ? 0 : annotation.textCornerRadius
+        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
+        textView.typingAttributes = attributes
+        if let storage = textView.textStorage { storage.setAttributes(attributes, range: NSRange(location: 0, length: storage.length)) }
         textView.sizeToFit()
+        needsDisplay = true
     }
+
+    /// The outline is drawn here, behind the text view.
+    func textDidChange(_ notification: Notification) { needsDisplay = true }
 
     private func finishText() {
         guard let view = textView, var annotation = editedText else { return }

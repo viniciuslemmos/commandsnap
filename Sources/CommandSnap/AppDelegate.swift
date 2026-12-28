@@ -14,11 +14,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var shortcutsItem: NSMenuItem?
     private var recentItem: NSMenuItem?
     private var closePinsItem: NSMenuItem?
+    private var clickablePinsItem: NSMenuItem?
     private var updatesItem: NSMenuItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installStatusItem()
         installHotKeys()
+        IntentHandler.current = IntentHandler(
+            capture: { [coordinator] in if let command = CaptureCommand(rawValue: $0.rawValue) { coordinator.start(command) } },
+            edit: { [coordinator] in coordinator.open($0, fileName: $1) }
+        )
         warnAboutUnavailableShortcuts()
         preferences.onShortcutsChange = { [weak self] in self?.installHotKeys() }
         recording.onActiveChange = { [weak self] active in
@@ -56,7 +61,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         recentItem = addItem(
             String(localized: "Edit Recent Capture"), symbol: "pencil.tip.crop.circle", action: nil, to: menu
         )
-        addItem(String(localized: "Open Editable File…"), symbol: "doc", action: #selector(openEditableFile), to: menu)
+        addItem(String(localized: "Open Image…"), symbol: "photo", action: #selector(openFiles), to: menu)
+        clickablePinsItem = addItem(
+            String(localized: "Make Pinned Captures Clickable"), symbol: "cursorarrow", action: #selector(makePinsClickable), to: menu
+        )
         closePinsItem = addItem(
             String(localized: "Close Pinned Captures"), symbol: "pin.slash", action: #selector(closePins), to: menu
         )
@@ -90,12 +98,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Items that only make sense in some situations.
         shortcutsItem?.isHidden = SystemShortcuts.conflicts.isEmpty
         closePinsItem?.isHidden = !coordinator.hasPins
+        clickablePinsItem?.isHidden = !coordinator.hasClickThroughPins
 
         let submenu = NSMenu()
         for (index, capture) in coordinator.recent.enumerated() {
             let metadata = capture.document.metadata
             let time = metadata.capturedAt.formatted(date: .abbreviated, time: .shortened)
-            let title = [metadata.source?.appName, time].compactMap(\.self).joined(separator: " — ")
+            let title = [metadata.origin, time].compactMap(\.self).joined(separator: " — ")
             let item = submenu.addItem(withTitle: title, action: #selector(editRecent(_:)), keyEquivalent: "")
             item.target = self
             item.tag = index
@@ -109,7 +118,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         coordinator.edit(coordinator.recent[sender.tag])
     }
 
-    @objc func openEditableFile() { coordinator.open(CaptureFiles.choose()) }
+    @objc private func makePinsClickable() { coordinator.makePinsClickable() }
+    @objc func openFiles() { coordinator.open(CaptureFiles.choose()) }
     func application(_ application: NSApplication, open urls: [URL]) { coordinator.open(urls.filter(\.isFileURL)) }
 
     private func explainShortcutsOnce() {

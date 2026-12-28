@@ -2,7 +2,7 @@ import AppKit
 import CommandSnapCore
 import SwiftUI
 
-/// Lists thumbnails in the bottom-left corner of the screen that contains the pointer, oldest at the bottom.
+/// Lists thumbnails in a bottom corner of the screen that contains the pointer, oldest at the bottom.
 /// Pinned ones leave the list and keep their place on whichever screen they're on.
 final class ThumbnailPresenter {
     private static let margin: CGFloat = 20
@@ -27,13 +27,20 @@ final class ThumbnailPresenter {
     }()
     private var screen: NSScreen?
     private var monitors: [Any] = []
+    /// Close each thumbnail after a while, if the user wants to.
+    private var timers: [UUID: Task<Void, Never>] = [:]
+    private var swipe: Swipe?
+    /// The end of a flick, after the fingers leave the trackpad.
+    private var ignoresMomentum = false
     /// Where pinned thumbnails go back to after being edited.
     private var pinnedOrigins: [UUID: CGPoint] = [:]
 
     init() {
         list.onCloseAll = { [weak self] in
-            self?.entries.removeAll { !$0.model.isPinned }
-            self?.layout()
+            guard let self else { return }
+            for entry in entries where !entry.model.isPinned { cancelTimer(entry.id) }
+            entries.removeAll { !$0.model.isPinned }
+            layout()
         }
     }
 
@@ -67,11 +74,15 @@ final class ThumbnailPresenter {
         }
         screen = NSScreen.underPointer
         layout()
+        startTimer(id)
         if !model.isPinned { list.reveal(id) }
     }
 
     func closeAll() {
-        entries.forEach { $0.panel?.orderOut(nil) }
+        entries.forEach {
+            $0.panel?.orderOut(nil)
+            cancelTimer($0.id)
+        }
         entries = []
         layout()
     }
@@ -83,7 +94,99 @@ final class ThumbnailPresenter {
     func close(_ id: UUID) {
         guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
         entries.remove(at: index).panel?.orderOut(nil)
+        cancelTimer(id)
         layout()
+    }
+
+    // MARK: - Closing on their own
+
+    private func startTimer(_ id: UUID) {
+        cancelTimer(id)
+        let seconds = Preferences.shared.thumbnailTimeout
+        guard seconds > 0, entries.contains(where: { $0.id == id && !$0.model.isPinned }) else { return }
+        timers[id] = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            // Never disappears from under the pointer, or while being dragged to another app.
+            while !Task.isCancelled, self?.isInUse == true { try? await Task.sleep(for: .seconds(1)) }
+            guard !Task.isCancelled else { return }
+            self?.close(id)
+        }
+    }
+
+    private func cancelTimer(_ id: UUID) { timers.removeValue(forKey: id)?.cancel() }
+
+    private var isInUse: Bool {
+        NSEvent.pressedMouseButtons != 0 || listPanel.isVisible && listPanel.frame.contains(NSEvent.mouseLocation)
+    }
+
+    // MARK: - Swiping
+
+    /// Two fingers moving a thumbnail towards the edge of the screen, to close it.
+    private struct Swipe {
+        let model: ThumbnailModel
+        /// `nil` until it is clear whether the user is swiping or scrolling the list.
+        var isHorizontal: Bool?
+        /// Held back until then: the list takes over the gesture as soon as it gets this.
+        var start: NSEvent?
+        var speed: CGFloat = 0
+    }
+
+    /// Returns `nil` for events that are part of a swipe.
+    private func handleScroll(_ event: NSEvent) -> NSEvent? {
+        if !event.momentumPhase.isEmpty { return ignoresMomentum ? nil : event }
+        switch event.phase {
+        case .began:
+            ignoresMomentum = false
+            swipe = nil
+            guard event.window == listPanel else { return event }
+            let point = CGPoint(x: event.locationInWindow.x, y: listPanel.frame.height - event.locationInWindow.y)
+            guard let model = list.models.first(where: { $0.frameInList.contains(point) }) else { return event }
+            swipe = Swipe(model: model, start: event)
+            return track(event)
+        case .changed: return track(event)
+        case .ended, .cancelled:
+            guard let swipe else { return event }
+            self.swipe = nil
+            guard swipe.isHorizontal == true else {
+                if let start = swipe.start { listPanel.sendEvent(start) }
+                return event
+            }
+            ignoresMomentum = true
+            finish(swipe)
+            return nil
+        default: return event
+        }
+    }
+
+    private func track(_ event: NSEvent) -> NSEvent? {
+        guard var swipe else { return event }
+        let dx = event.scrollingDeltaX, dy = event.scrollingDeltaY
+        if swipe.isHorizontal == nil, dx != 0 || dy != 0 { swipe.isHorizontal = abs(dx) > abs(dy) }
+        switch swipe.isHorizontal {
+        case nil:
+            self.swipe = swipe
+            return nil
+        case false:
+            self.swipe = nil
+            if let start = swipe.start, start !== event { listPanel.sendEvent(start) }
+            return event
+        case true:
+            swipe.start = nil
+            swipe.speed = dx
+            swipe.model.swipe += dx
+            self.swipe = swipe
+            return nil
+        }
+    }
+
+    private func finish(_ swipe: Swipe) {
+        let model = swipe.model, direction: CGFloat = Preferences.shared.thumbnailSide == .left ? -1 : 1
+        guard ThumbnailModel.closes(swipe: model.swipe * direction, speed: swipe.speed * direction, width: model.size.width) else {
+            return withAnimation(.spring(duration: 0.3)) { model.swipe = 0 }
+        }
+        withAnimation(.easeOut(duration: 0.18)) {
+            model.swipe = direction * (model.size.width + 2 * ThumbnailList.inset)
+        } completion: { model.close() }
     }
 
     // MARK: - Pinning
@@ -106,6 +209,8 @@ final class ThumbnailPresenter {
             entries[index].panel?.orderOut(nil)
             entries[index].panel = nil
         }
+        // Pinned ones stay until the user closes them.
+        startTimer(id)
         layout()
         if !model.isPinned { list.reveal(id) }
     }
@@ -155,7 +260,11 @@ final class ThumbnailPresenter {
                 self?.follow(to: NSScreen.underPointer)
                 return event
             }
-            monitors = [global, local].compactMap(\.self)
+            let scroll = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+                guard let self else { return event }
+                return handleScroll(event)
+            }
+            monitors = [global, local, scroll].compactMap(\.self)
         }
     }
 
@@ -186,7 +295,7 @@ final class ThumbnailPresenter {
         let size = list.contentSize
         let column = Geometry.column(
             size, in: area, margin: Self.margin, spacing: ThumbnailList.spacing,
-            avoiding: entries.compactMap(\.panel?.frame)
+            avoiding: entries.compactMap(\.panel?.frame), trailing: Preferences.shared.thumbnailSide == .right
         )
         list.isScrollable = column.height < size.height
         listPanel.setFrame(column.insetBy(dx: -ThumbnailList.inset, dy: -ThumbnailList.inset), display: true)
@@ -218,7 +327,7 @@ final class ThumbnailList {
 
     var contentSize: CGSize {
         CGSize(
-            width: models.first?.size.width ?? 0,
+            width: models.map(\.size.width).max() ?? 0,
             height: models.map(\.size.height).reduce(0, +) + Self.spacing * CGFloat(max(models.count - 1, 0))
         )
     }
@@ -258,6 +367,8 @@ struct ThumbnailListView: View {
         let height = model.size.height
         return ThumbnailView(model: model)
             .shadow(color: .black.opacity(0.2), radius: 6, y: 2)
+            .offset(x: model.visibleSwipe)
+            .opacity(1 - min(abs(model.visibleSwipe) / model.size.width, 1) * 0.6)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.frameInList = $0 }
             // Cards leaving through the bottom pile up behind the ones above, as in Notification Center.
             .scrollTransition(.interactive, axis: .vertical) { content, phase in
@@ -276,7 +387,6 @@ final class ThumbnailModel {
     static let padding: CGFloat = 12
     static let spacing: CGFloat = 10
     static let buttonHeight: CGFloat = 24
-    private static let imageWidth: CGFloat = 264
 
     let capture: StoredCapture
     /// Only as large as the card needs: many can be on screen at once.
@@ -287,6 +397,19 @@ final class ThumbnailModel {
     let imageSize: CGSize
     /// Set by the list, with a top-left origin.
     @ObservationIgnored var frameInList = CGRect.zero
+    /// How far it was dragged sideways with two fingers.
+    var swipe: CGFloat = 0
+    /// Resists going the wrong way.
+    var visibleSwipe: CGFloat {
+        let isOutwards = Preferences.shared.thumbnailSide == .left ? swipe < 0 : swipe > 0
+        return isOutwards ? swipe : swipe / 6
+    }
+
+    /// Both measured towards the edge of the screen.
+    static func closes(swipe: CGFloat, speed: CGFloat, width: CGFloat) -> Bool {
+        swipe > width * 0.35 || swipe > 20 && speed > 12
+    }
+
     private(set) var status: String?
     /// Stays on screen, even after copying or saving, until the user closes it.
     private(set) var isPinned: Bool
@@ -302,10 +425,11 @@ final class ThumbnailModel {
         onClose: @escaping () -> Void
     ) {
         self.capture = capture
-        let image = Self.reduced(image)
+        let width = Preferences.shared.thumbnailSize.width
+        let image = Self.reduced(image, width: width)
         self.image = image
-        let height = Self.imageWidth * CGFloat(image.height) / CGFloat(image.width)
-        imageSize = CGSize(width: Self.imageWidth, height: min(max(height.rounded(), 110), 176))
+        let height = width * CGFloat(image.height) / CGFloat(image.width)
+        imageSize = CGSize(width: width, height: min(max(height, width * 5 / 12), width * 2 / 3).rounded())
         self.data = data
         self.file = file
         self.onEdit = onEdit
@@ -314,7 +438,7 @@ final class ThumbnailModel {
         self.onClose = onClose
     }
 
-    private static func reduced(_ image: CGImage) -> CGImage {
+    private static func reduced(_ image: CGImage, width cardWidth: CGFloat) -> CGImage {
         // A scrolling capture would be too thin to recognize.
         let isTall = image.height > image.width * 3, isWide = image.width > image.height * 6
         let start = CGRect(
@@ -322,7 +446,7 @@ final class ThumbnailModel {
         )
         let image = isTall || isWide ? image.cropping(to: start) ?? image : image
         // Twice the size in points, for Retina displays.
-        let size = Geometry.fit(CGSize(width: image.width, height: image.height), within: CGSize(width: 528, height: 352))
+        let size = Geometry.fit(CGSize(width: image.width, height: image.height), within: CGSize(width: cardWidth * 2, height: cardWidth * 4 / 3))
         let width = max(Int(size.width.rounded()), 1), height = max(Int(size.height.rounded()), 1)
         guard width < image.width, let context = CGContext(
             data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
@@ -342,7 +466,7 @@ final class ThumbnailModel {
     }
 
     var sourceName: String {
-        capture.document.metadata.source?.appName ?? String(localized: "screen")
+        capture.document.metadata.origin ?? String(localized: "screen")
     }
 
     func copy() {

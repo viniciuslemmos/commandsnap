@@ -114,9 +114,17 @@ public enum AnnotationRenderer {
             context.addPath(annotation.path)
             context.strokePath()
         case .text:
+            let style = annotation.textStyle ?? .plain, look = textLook(style, colorHex: annotation.colorHex)
+            let padding = annotation.textPadding, radius = annotation.textCornerRadius
+            if let box = look.box {
+                context.setFillColor(box)
+                context.addPath(CGPath(roundedRect: annotation.bounds, cornerWidth: radius, cornerHeight: radius, transform: nil))
+                context.fillPath()
+            }
+            let origin = CGPoint(x: annotation.start.x + padding.width, y: annotation.start.y + padding.height)
             drawText(
-                annotation.text ?? "", at: annotation.start.cgPoint, fontSize: annotation.fontSize,
-                color: color, in: context
+                annotation.text ?? "", at: origin, fontSize: annotation.fontSize, style: style,
+                color: look.text, outline: look.outline, in: context
             )
         case .step:
             context.fillEllipse(in: annotation.bounds)
@@ -344,22 +352,81 @@ public enum AnnotationRenderer {
 
     // MARK: - Text
 
-    public static func font(size: Double) -> CTFont {
-        CTFontCreateUIFontForLanguage(.emphasizedSystem, size, nil)
+    /// Colors of a text style. The box and the outline contrast with the chosen color.
+    public static func textLook(
+        _ style: Annotation.TextStyle, colorHex: String
+    ) -> (text: CGColor, box: CGColor?, outline: CGColor?) {
+        let color = color(fromHex: colorHex)
+        let contrast = isLight(color) ? CGColor(srgbRed: 0.07, green: 0.07, blue: 0.08, alpha: 1) : CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
+        return switch style {
+        case .filled: (contrast, color, nil)
+        case .card: (color, contrast, nil)
+        case .outlined: (color, nil, contrast)
+        case .plain, .serif, .monospaced, .handwritten: (color, nil, nil)
+        }
+    }
+
+    /// Thickness of the line around outlined text, half of it outside the letters.
+    public static func outlineWidth(fontSize: Double) -> Double { max(2, fontSize * 0.2) }
+
+    public static func font(size: Double, style: Annotation.TextStyle = .plain) -> CTFont {
+        // All of them come with macOS.
+        let name: String? = switch style {
+        case .serif: "Georgia-Bold"
+        case .monospaced: "Menlo-Bold"
+        case .handwritten: "Noteworthy-Bold"
+        case .plain, .outlined, .filled, .card: nil
+        }
+        if let name { return CTFontCreateWithName(name as CFString, size, nil) }
+        return CTFontCreateUIFontForLanguage(.emphasizedSystem, size, nil)
             ?? CTFontCreateWithName("Helvetica-Bold" as CFString, size, nil)
     }
 
-    public static func textSize(_ text: String, fontSize: Double) -> CGSize {
-        let font = font(size: fontSize)
+    public static func textSize(
+        _ text: String, fontSize: Double, style: Annotation.TextStyle = .plain
+    ) -> CGSize {
+        let font = font(size: fontSize, style: style)
         let lines = lines(of: text, font: font, color: nil)
         let width = lines.map { CTLineGetTypographicBounds($0, nil, nil, nil) }.max() ?? 0
         return CGSize(width: width.rounded(.up), height: lineHeight(font) * Double(lines.count))
     }
 
     private static func drawText(
-        _ text: String, at origin: CGPoint, fontSize: Double, color: CGColor, in context: CGContext
+        _ text: String, at origin: CGPoint, fontSize: Double, style: Annotation.TextStyle = .plain,
+        color: CGColor, outline: CGColor? = nil, in context: CGContext
     ) {
-        let font = font(size: fontSize)
+        // First, so it stays behind the letters.
+        if let outline { drawOutline(outline, of: text, at: origin, fontSize: fontSize, style: style, in: context) }
+        drawLines(text, at: origin, fontSize: fontSize, style: style, color: color, in: context)
+    }
+
+    /// Draws only the line around the letters, for the editor to show behind the text being typed.
+    public static func drawTextOutline(of annotation: Annotation, text: String, in context: CGContext) {
+        let style = annotation.textStyle ?? .plain, padding = annotation.textPadding
+        guard let outline = textLook(style, colorHex: annotation.colorHex).outline else { return }
+        let origin = CGPoint(x: annotation.start.x + padding.width, y: annotation.start.y + padding.height)
+        drawOutline(outline, of: text, at: origin, fontSize: annotation.fontSize, style: style, in: context)
+    }
+
+    private static func drawOutline(
+        _ color: CGColor, of text: String, at origin: CGPoint, fontSize: Double, style: Annotation.TextStyle,
+        in context: CGContext
+    ) {
+        context.saveGState()
+        context.setTextDrawingMode(.stroke)
+        context.setStrokeColor(color)
+        context.setLineWidth(outlineWidth(fontSize: fontSize))
+        context.setLineJoin(.round)
+        drawLines(text, at: origin, fontSize: fontSize, style: style, color: nil, in: context)
+        context.restoreGState()
+    }
+
+    /// - Parameter color: `nil` uses the ones of the context.
+    private static func drawLines(
+        _ text: String, at origin: CGPoint, fontSize: Double, style: Annotation.TextStyle, color: CGColor?,
+        in context: CGContext
+    ) {
+        let font = font(size: fontSize, style: style)
         var baseline = origin.y + CTFontGetAscent(font)
         context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
         for line in lines(of: text, font: font, color: color) {
@@ -371,7 +438,11 @@ public enum AnnotationRenderer {
 
     private static func lines(of text: String, font: CTFont, color: CGColor?) -> [CTLine] {
         var attributes: [CFString: Any] = [kCTFontAttributeName: font]
-        if let color { attributes[kCTForegroundColorAttributeName] = color }
+        if let color {
+            attributes[kCTForegroundColorAttributeName] = color
+        } else {
+            attributes[kCTForegroundColorFromContextAttributeName] = true
+        }
         return text.components(separatedBy: "\n").map {
             CTLineCreateWithAttributedString(
                 CFAttributedStringCreate(nil, $0 as CFString, attributes as CFDictionary)

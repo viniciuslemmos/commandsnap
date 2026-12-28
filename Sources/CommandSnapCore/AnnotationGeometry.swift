@@ -132,6 +132,12 @@ extension Annotation {
     public var rect: CGRect { Geometry.rect(from: start.cgPoint, to: end.cgPoint) }
 
     public var fontSize: Double { lineWidth * 4 + 4 }
+    /// Room between the text and the edges of its box.
+    public var textPadding: CGSize {
+        guard textStyle == .filled || textStyle == .card else { return .zero }
+        return CGSize(width: (fontSize * 0.45).rounded(), height: (fontSize * 0.2).rounded())
+    }
+    public var textCornerRadius: Double { fontSize * 0.28 }
     public var stepRadius: Double { lineWidth * 2 + 6 }
     /// Grows with the thickness, so thick frames still look rounded on the inside.
     var cornerRadius: Double {
@@ -144,7 +150,9 @@ extension Annotation {
     public var bounds: CGRect {
         switch kind {
         case .text:
-            CGRect(origin: start.cgPoint, size: AnnotationRenderer.textSize(text ?? "", fontSize: fontSize))
+            CGRect(origin: start.cgPoint, size: AnnotationRenderer.textSize(text ?? "", fontSize: fontSize, style: textStyle ?? .plain))
+                .insetBy(dx: -textPadding.width, dy: -textPadding.height)
+                .offsetBy(dx: textPadding.width, dy: textPadding.height)
         case .step:
             CGRect(x: start.x, y: start.y, width: 0, height: 0).insetBy(dx: -stepRadius, dy: -stepRadius)
         case .pencil, .highlighter:

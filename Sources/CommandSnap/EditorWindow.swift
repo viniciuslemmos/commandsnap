@@ -63,7 +63,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSMenu
         let window = NSWindow(contentViewController: hosting)
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.toolbarStyle = .unified
-        window.title = model.document.metadata.source?.appName ?? String(localized: "Capture")
+        window.title = model.document.metadata.origin ?? String(localized: "Capture")
         window.isReleasedWhenClosed = false
         super.init(window: window)
         window.delegate = self
@@ -272,6 +272,12 @@ struct EditorView: View {
                     StylePicker(
                         title: "Arrow Style", options: Annotation.ArrowStyle.allCases,
                         selection: Binding(get: { model.arrowStyle }, set: { model.setArrowStyle($0) })
+                    ) { ($0.title, $0.icon) }
+                }
+                if kind == .text {
+                    StylePicker(
+                        title: "Text Style", options: Annotation.TextStyle.allCases,
+                        selection: Binding(get: { model.textStyle }, set: { model.setTextStyle($0) })
                     ) { ($0.title, $0.icon) }
                 }
                 if kind.hasFill {

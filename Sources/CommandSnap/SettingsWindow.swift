@@ -19,6 +19,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             String(localized: "Capture"), symbol: "camera.viewfinder", CaptureSettings(preferences: preferences)
         ))
         tabs.addTabViewItem(Self.tab(
+            String(localized: "Thumbnail"), symbol: "photo.on.rectangle", ThumbnailSettings(preferences: preferences)
+        ))
+        tabs.addTabViewItem(Self.tab(
             String(localized: "Shortcuts"), symbol: "keyboard",
             ShortcutSettings(preferences: preferences, recording: recording)
         ))
@@ -95,6 +98,25 @@ private struct GeneralSettings: View {
                 }
                 if preferences.saveFolder != Preferences.defaultSaveFolder {
                     Button("Use Default Folder") { preferences.saveFolder = Preferences.defaultSaveFolder }
+                }
+                Picker("Format", selection: Bindable(preferences).imageFormat) {
+                    Text(verbatim: "PNG").tag(ImageFormat.png)
+                    Text(verbatim: "JPEG").tag(ImageFormat.jpeg)
+                }
+                if preferences.imageFormat == .jpeg {
+                    LabeledContent {
+                        HStack {
+                            Slider(value: Bindable(preferences).jpegQuality, in: 0.3...1) { Text("Quality") }
+                                .labelsHidden()
+                                .frame(width: 180)
+                            Text(preferences.jpegQuality, format: .percent.precision(.fractionLength(0)))
+                                .monospacedDigit()
+                                .frame(width: 44, alignment: .trailing)
+                        }
+                    } label: {
+                        Text("Quality")
+                        Text("Smaller files, but transparent areas become white.")
+                    }
                 }
             }
             Section {
@@ -177,6 +199,45 @@ private struct CaptureSettings: View {
                     Text("Add a shadow to windows")
                     Text("Only when there is no background, which has its own shadow.")
                 }
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 500)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+private struct ThumbnailSettings: View {
+    @Bindable var preferences: Preferences
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Position", selection: $preferences.thumbnailSide) {
+                    Text("Bottom Left").tag(ThumbnailSide.left)
+                    Text("Bottom Right").tag(ThumbnailSide.right)
+                }
+                Picker("Size", selection: $preferences.thumbnailSize) {
+                    Text("Regular").tag(ThumbnailSize.regular)
+                    Text("Large").tag(ThumbnailSize.large)
+                }
+                Picker("Close automatically", selection: $preferences.thumbnailTimeout) {
+                    ForEach(Preferences.thumbnailTimeouts, id: \.self) { seconds in
+                        if seconds == 0 {
+                            Text("Never").tag(seconds)
+                        } else {
+                            Text(verbatim: Duration.seconds(seconds).formatted(.units(allowed: [.seconds], width: .wide))).tag(seconds)
+                        }
+                    }
+                }
+            } footer: {
+                Text("""
+                    Changes apply to the next captures. Pinned thumbnails never close on their own. \
+                    To close one, you can also swipe it off the screen with two fingers.
+                    """)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .formStyle(.grouped)

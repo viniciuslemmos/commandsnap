@@ -16,6 +16,7 @@ struct EditorStyle: Codable, Equatable {
     /// Each kind has its own, since it also sets the size of text and numbering.
     private var lineWidths: [String: Double] = [:]
     var fillStyle: Annotation.FillStyle?
+    var textStyle: Annotation.TextStyle?
     var fillOpacity: Double?
     var blurStyle: Annotation.BlurStyle?
     var spotlightDimming: Double?
@@ -49,6 +50,17 @@ struct EditorStyle: Codable, Equatable {
     }
 }
 
+/// Where thumbnails show up, always at the bottom.
+enum ThumbnailSide: String, CaseIterable {
+    case left, right
+}
+
+enum ThumbnailSize: String, CaseIterable {
+    case regular, large
+
+    var width: CGFloat { self == .regular ? 264 : 352 }
+}
+
 /// Area captured last, to repeat it.
 struct LastArea: Codable, Equatable {
     /// In global Core Graphics coordinates.
@@ -66,6 +78,8 @@ struct LastArea: Codable, Equatable {
 final class Preferences {
     static let shared = Preferences()
     static let defaultSaveFolder = URL.picturesDirectory.appending(path: "CommandSnap", directoryHint: .isDirectory)
+    /// In seconds. 0 keeps thumbnails until the user closes them.
+    static let thumbnailTimeouts = [0, 5, 10, 30, 60]
     static let historyLimits = [10, 50, 100, 250, 500]
 
     private(set) var shortcuts: [CaptureCommand: Shortcut] = [:]
@@ -74,6 +88,13 @@ final class Preferences {
     var saveFolder: URL {
         didSet { defaults.set(saveFolder == Self.defaultSaveFolder ? nil : saveFolder.path, forKey: Key.saveFolder) }
     }
+    /// Of the images saved to the folder.
+    var imageFormat: ImageFormat { didSet { defaults.set(imageFormat.rawValue, forKey: Key.imageFormat) } }
+    /// From 0 to 1.
+    var jpegQuality: Double { didSet { defaults.set(jpegQuality, forKey: Key.jpegQuality) } }
+    var thumbnailSide: ThumbnailSide { didSet { defaults.set(thumbnailSide.rawValue, forKey: Key.thumbnailSide) } }
+    var thumbnailSize: ThumbnailSize { didSet { defaults.set(thumbnailSize.rawValue, forKey: Key.thumbnailSize) } }
+    var thumbnailTimeout: Int { didSet { defaults.set(thumbnailTimeout, forKey: Key.thumbnailTimeout) } }
     @ObservationIgnored var editorStyle: EditorStyle {
         didSet { if editorStyle != oldValue { defaults.set(try? JSONEncoder().encode(editorStyle), forKey: Key.editorStyle) } }
     }
@@ -100,6 +121,11 @@ final class Preferences {
     private enum Key {
         static let saveFolder = "saveFolder"
         static let historyLimit = "historyLimit"
+        static let imageFormat = "imageFormat"
+        static let jpegQuality = "jpegQuality"
+        static let thumbnailSide = "thumbnailSide"
+        static let thumbnailSize = "thumbnailSize"
+        static let thumbnailTimeout = "thumbnailTimeout"
         static let showsCrosshair = "showsCrosshair"
         static let showsMagnifier = "showsMagnifier"
         static let freezesScreen = "freezesScreen"
@@ -116,6 +142,12 @@ final class Preferences {
         self.defaults = defaults
         saveFolder = defaults.string(forKey: Key.saveFolder)
             .map { URL(filePath: $0, directoryHint: .isDirectory) } ?? Self.defaultSaveFolder
+        imageFormat = defaults.string(forKey: Key.imageFormat).flatMap(ImageFormat.init) ?? .png
+        jpegQuality = min(max(defaults.object(forKey: Key.jpegQuality) as? Double ?? 0.85, 0.3), 1)
+        thumbnailSide = defaults.string(forKey: Key.thumbnailSide).flatMap(ThumbnailSide.init) ?? .left
+        thumbnailSize = defaults.string(forKey: Key.thumbnailSize).flatMap(ThumbnailSize.init) ?? .regular
+        let timeout = defaults.integer(forKey: Key.thumbnailTimeout)
+        thumbnailTimeout = Self.thumbnailTimeouts.contains(timeout) ? timeout : 0
         showsCrosshair = defaults.bool(forKey: Key.showsCrosshair)
         showsMagnifier = defaults.bool(forKey: Key.showsMagnifier)
         freezesScreen = defaults.bool(forKey: Key.freezesScreen)

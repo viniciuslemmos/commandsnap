@@ -30,6 +30,8 @@ public struct Point: Codable, Sendable, Equatable {
 
 public enum CaptureKind: String, Codable, Sendable {
     case area, window, screen, scrolling
+    /// An image the user opened, not a capture.
+    case file
 }
 
 /// App and window the capture came from.
@@ -63,14 +65,22 @@ public struct CaptureMetadata: Codable, Sendable, Equatable {
     /// Pixels per point (2 on Retina displays).
     public var scale: Double
     public var source: CaptureSource?
+    /// Name of the file, for an image the user opened.
+    public var fileName: String?
 
-    public init(kind: CaptureKind, capturedAt: Date, region: Rect, scale: Double, source: CaptureSource?) {
+    public init(
+        kind: CaptureKind, capturedAt: Date, region: Rect, scale: Double, source: CaptureSource?, fileName: String? = nil
+    ) {
         self.kind = kind
         self.capturedAt = capturedAt
         self.region = region
         self.scale = scale
         self.source = source
+        self.fileName = fileName
     }
+
+    /// Where the image came from: a file or an app.
+    public var origin: String? { fileName ?? source?.appName }
 }
 
 /// Annotation stored separately from the image, so it stays editable.
@@ -89,6 +99,17 @@ public struct Annotation: Codable, Sendable, Equatable, Identifiable {
         case soft, pixelated
         /// Covers everything with the color.
         case solid
+    }
+
+    public enum TextStyle: String, Codable, Sendable, CaseIterable {
+        case plain
+        /// With a contrasting line around the letters, legible over anything.
+        case outlined
+        /// Over a box of the chosen color.
+        case filled
+        /// In the chosen color, over a white or black box.
+        case card
+        case serif, monospaced, handwritten
     }
 
     public enum ArrowStyle: String, Codable, Sendable, CaseIterable {
@@ -127,6 +148,8 @@ public struct Annotation: Codable, Sendable, Equatable, Identifiable {
     public var blurIntensity: Double?
     /// Path of a freehand drawing. `start` and `end` are its ends.
     public var points: [Point]?
+    /// Only used by text. `nil` means plain.
+    public var textStyle: TextStyle?
     /// How an added image is turned.
     public var orientation: Orientation?
 
@@ -146,7 +169,8 @@ public struct Annotation: Codable, Sendable, Equatable, Identifiable {
         fillOpacity: Double? = nil,
         blurStyle: BlurStyle? = nil,
         blurIntensity: Double? = nil,
-        points: [Point]? = nil
+        points: [Point]? = nil,
+        textStyle: TextStyle? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -164,6 +188,7 @@ public struct Annotation: Codable, Sendable, Equatable, Identifiable {
         self.blurStyle = blurStyle
         self.blurIntensity = blurIntensity
         self.points = points
+        self.textStyle = textStyle
     }
 }
 

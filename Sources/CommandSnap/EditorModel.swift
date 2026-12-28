@@ -105,6 +105,7 @@ final class EditorModel {
     private(set) var cornerStyle: Annotation.CornerStyle
     private(set) var fillStyle: Annotation.FillStyle
     private(set) var fillOpacity: Double
+    private(set) var textStyle: Annotation.TextStyle
     private(set) var blurStyle: Annotation.BlurStyle
     private(set) var blurIntensity: Double
     /// For the first spotlight of an image. After that, the document has its own.
@@ -149,6 +150,7 @@ final class EditorModel {
         cornerStyle = style.cornerStyle
         fillStyle = style.fillStyle ?? .outline
         fillOpacity = style.fillOpacity ?? Annotation.defaultFillOpacity
+        textStyle = style.textStyle ?? .plain
         blurStyle = style.blurStyle ?? .soft
         blurIntensity = style.blurIntensity ?? EditorStyle.defaultBlurIntensity
         lastSpotlightDimming = style.spotlightDimming ?? CaptureDocument.defaultSpotlightDimming
@@ -203,6 +205,7 @@ final class EditorModel {
         fillStyle = style.fillStyle ?? .outline
         fillOpacity = style.fillOpacity ?? Annotation.defaultFillOpacity
         lineWidth = max(style[lineWidth: kind], minimumLineWidth)
+        textStyle = style.textStyle ?? .plain
         blurStyle = style.blurStyle ?? .soft
         blurIntensity = style.blurIntensity ?? EditorStyle.defaultBlurIntensity
     }
@@ -227,6 +230,7 @@ final class EditorModel {
         if let annotation {
             colorHex = annotation.colorHex
             lineWidth = annotation.lineWidth
+            if annotation.kind == .text { textStyle = annotation.textStyle ?? .plain }
             if annotation.kind == .arrow { arrowStyle = annotation.arrowStyle ?? .straight }
             if annotation.kind.hasCorners { cornerStyle = annotation.cornerStyle ?? .square }
             if annotation.kind.hasFill {
@@ -263,6 +267,15 @@ final class EditorModel {
         preferences.editorStyle.arrowStyle = style
         if selection?.kind == .arrow {
             updateSelection(String(localized: "Arrow Style")) { $0.arrowStyle = style }
+        }
+        onChange?()
+    }
+
+    func setTextStyle(_ style: Annotation.TextStyle) {
+        textStyle = style
+        preferences.editorStyle.textStyle = style
+        if selection?.kind == .text {
+            updateSelection(String(localized: "Text Style")) { $0.textStyle = style }
         }
         onChange?()
     }
@@ -354,7 +367,8 @@ final class EditorModel {
             fillStyle: kind.hasFill ? fillStyle : nil,
             fillOpacity: kind.hasFill ? fillOpacity : nil,
             blurStyle: kind == .blur ? blurStyle : nil,
-            blurIntensity: kind == .blur ? blurIntensity : nil
+            blurIntensity: kind == .blur ? blurIntensity : nil,
+            textStyle: kind == .text ? textStyle : nil
         )
     }
 
@@ -643,14 +657,8 @@ final class EditorModel {
     func save() {
         export { model, _, data in
             do {
-                let url: URL
-                if let saved = model.savedURL {
-                    try data.write(to: saved, options: .atomic)
-                    url = saved
-                } else {
-                    url = try AppFolders.save(png: data, named: model.document.imageFileName)
-                    model.savedURL = url
-                }
+                let url = try AppFolders.save(png: data, named: model.document.imageFileName, replacing: model.savedURL)
+                model.savedURL = url
                 model.show(String(localized: "Saved to \(url.deletingLastPathComponent().displayName)"))
             } catch {
                 Alerts.show(title: String(localized: "Couldn’t save"), message: error.localizedDescription)

@@ -576,6 +576,52 @@
         }
       }
     },
+    "Bottom Left": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bottom Left"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abajo a la izquierda"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inferior Esquerda"
+          }
+        }
+      }
+    },
+    "Bottom Right": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bottom Right"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abajo a la derecha"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inferior Direita"
+          }
+        }
+      }
+    },
     "Bring Forward": {
       "extractionState": "manual",
       "localizations": {
@@ -664,6 +710,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Captura"
+          }
+        }
+      }
+    },
+    "Capture ${action}": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture ${action}"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capturar ${action}"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capturar ${action}"
           }
         }
       }
@@ -921,6 +990,29 @@
         }
       }
     },
+    "Changes apply to the next captures. Pinned thumbnails never close on their own. To close one, you can also swipe it off the screen with two fingers.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changes apply to the next captures. Pinned thumbnails never close on their own. To close one, you can also swipe it off the screen with two fingers."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los cambios se aplican a las próximas capturas. Las miniaturas fijadas nunca se cierran solas. Para cerrar una, también puedes deslizarla fuera de la pantalla con dos dedos."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As mudanças valem para as próximas capturas. Miniaturas fixadas nunca fecham sozinhas. Para fechar uma, você também pode deslizá-la para fora da tela com dois dedos."
+          }
+        }
+      }
+    },
     "Changes aren’t being saved to the history": {
       "extractionState": "manual",
       "localizations": {
@@ -1082,6 +1174,29 @@
         }
       }
     },
+    "Clicks now go through the image": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clicks now go through the image"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los clics ahora atraviesan la imagen"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os cliques agora passam pela imagem"
+          }
+        }
+      }
+    },
     "Close": {
       "extractionState": "manual",
       "localizations": {
@@ -1151,6 +1266,29 @@
         }
       }
     },
+    "Close automatically": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close automatically"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar automáticamente"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechar automaticamente"
+          }
+        }
+      }
+    },
     "Color": {
       "extractionState": "manual",
       "localizations": {
@@ -1193,6 +1331,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Código da Cor"
+          }
+        }
+      }
+    },
+    "Color on a Card": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Color on a Card"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Color sobre tarjeta"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cor sobre Cartão"
           }
         }
       }
@@ -2071,6 +2232,52 @@
         }
       }
     },
+    "Edit ${image}": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit ${image}"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar ${image}"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar ${image}"
+          }
+        }
+      }
+    },
+    "Edit Image": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit Image"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar imagen"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar Imagem"
+          }
+        }
+      }
+    },
     "Edit Recent Capture": {
       "extractionState": "manual",
       "localizations": {
@@ -2186,6 +2393,29 @@
         }
       }
     },
+    "Entire Screen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entire Screen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toda la pantalla"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tela Inteira"
+          }
+        }
+      }
+    },
     "File": {
       "extractionState": "manual",
       "localizations": {
@@ -2297,6 +2527,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Espelhar na Vertical"
+          }
+        }
+      }
+    },
+    "Format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Format"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formato"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formato"
           }
         }
       }
@@ -2435,6 +2688,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Degradê"
+          }
+        }
+      }
+    },
+    "Handwritten Text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handwritten Text"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto manuscrito"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto Manuscrito"
           }
         }
       }
@@ -2784,6 +3060,29 @@
         }
       }
     },
+    "Large": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grande"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grande"
+          }
+        }
+      }
+    },
     "Layers": {
       "extractionState": "manual",
       "localizations": {
@@ -2803,6 +3102,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Camadas"
+          }
+        }
+      }
+    },
+    "Let Clicks Through": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let Clicks Through"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejar pasar los clics"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deixar Cliques Passarem"
           }
         }
       }
@@ -2853,6 +3175,29 @@
         }
       }
     },
+    "Make Pinned Captures Clickable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make Pinned Captures Clickable"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hacer clicables las capturas fijadas"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tornar Capturas Fixadas Clicáveis"
+          }
+        }
+      }
+    },
     "Margins": {
       "extractionState": "manual",
       "localizations": {
@@ -2899,6 +3244,29 @@
         }
       }
     },
+    "Monospaced Text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monospaced Text"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto monoespaciado"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto Monoespaçado"
+          }
+        }
+      }
+    },
     "Move": {
       "extractionState": "manual",
       "localizations": {
@@ -2918,6 +3286,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mover"
+          }
+        }
+      }
+    },
+    "Never": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Never"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nunca"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nunca"
           }
         }
       }
@@ -3152,25 +3543,25 @@
         }
       }
     },
-    "Open Editable File…": {
+    "Open Image…": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Editable File…"
+            "value": "Open Image…"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abrir archivo editable…"
+            "value": "Abrir imagen…"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abrir Arquivo Editável…"
+            "value": "Abrir Imagem…"
           }
         }
       }
@@ -3267,6 +3658,29 @@
         }
       }
     },
+    "Opens an image in the CommandSnap editor.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens an image in the CommandSnap editor."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre una imagen en el editor de CommandSnap."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre uma imagem no editor do CommandSnap."
+          }
+        }
+      }
+    },
     "Outline Only": {
       "extractionState": "manual",
       "localizations": {
@@ -3286,6 +3700,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Só o Contorno"
+          }
+        }
+      }
+    },
+    "Outlined Text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outlined Text"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto con contorno"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto com Contorno"
           }
         }
       }
@@ -3451,6 +3888,75 @@
         }
       }
     },
+    "Plain Text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plain Text"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto simple"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto Simples"
+          }
+        }
+      }
+    },
+    "Position": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posición"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posição"
+          }
+        }
+      }
+    },
+    "Previous Area": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous Area"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Área anterior"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Área Anterior"
+          }
+        }
+      }
+    },
     "Proportion": {
       "extractionState": "manual",
       "localizations": {
@@ -3516,6 +4022,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "QR Code copiado"
+          }
+        }
+      }
+    },
+    "Quality": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quality"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calidad"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualidade"
           }
         }
       }
@@ -3608,6 +4137,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Refazer"
+          }
+        }
+      }
+    },
+    "Regular": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regular"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normal"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normal"
           }
         }
       }
@@ -4015,7 +4567,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desplazamiento"
+            "value": "Scroll"
           }
         },
         "pt-BR": {
@@ -4210,6 +4762,29 @@
         }
       }
     },
+    "Serif Text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Serif Text"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto con serifa"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto com Serifa"
+          }
+        }
+      }
+    },
     "Settings…": {
       "extractionState": "manual",
       "localizations": {
@@ -4344,6 +4919,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mostrar lupa"
+          }
+        }
+      }
+    },
+    "Size": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Size"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamaño"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamanho"
+          }
+        }
+      }
+    },
+    "Smaller files, but transparent areas become white.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smaller files, but transparent areas become white."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archivos más pequeños, pero las áreas transparentes quedan blancas."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arquivos menores, mas as áreas transparentes ficam brancas."
           }
         }
       }
@@ -4486,6 +5107,29 @@
         }
       }
     },
+    "Starts a capture, as its shortcut would.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts a capture, as its shortcut would."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia una captura, como lo haría su atajo de teclado."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia uma captura, como o atalho de teclado faria."
+          }
+        }
+      }
+    },
     "Straight Arrow": {
       "extractionState": "manual",
       "localizations": {
@@ -4578,6 +5222,29 @@
         }
       }
     },
+    "Text Style": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text Style"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estilo del texto"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estilo do Texto"
+          }
+        }
+      }
+    },
     "Text copied": {
       "extractionState": "manual",
       "localizations": {
@@ -4597,6 +5264,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "Texto copiado"
+          }
+        }
+      }
+    },
+    "Text on Color": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text on Color"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto sobre el color"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto sobre a Cor"
+          }
+        }
+      }
+    },
+    "Text or QR Code": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text or QR Code"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto o código QR"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto ou QR Code"
           }
         }
       }
@@ -4643,6 +5356,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "O arquivo está danificado ou não é uma captura do CommandSnap."
+          }
+        }
+      }
+    },
+    "The file is damaged or isn’t an image CommandSnap can open.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file is damaged or isn’t an image CommandSnap can open."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El archivo está dañado o no es una imagen que CommandSnap pueda abrir."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O arquivo está danificado ou não é uma imagem que o CommandSnap consegue abrir."
           }
         }
       }
@@ -4877,6 +5613,29 @@
         }
       }
     },
+    "Thumbnail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thumbnail"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Miniatura"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Miniatura"
+          }
+        }
+      }
+    },
     "Timer": {
       "extractionState": "manual",
       "localizations": {
@@ -4896,6 +5655,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Temporizador"
+          }
+        }
+      }
+    },
+    "To use it again, choose Make Pinned Captures Clickable from the CommandSnap menu.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To use it again, choose Make Pinned Captures Clickable from the CommandSnap menu."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para volver a usarla, elige Hacer clicables las capturas fijadas en el menú de CommandSnap."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para voltar a usá-la, escolha Tornar Capturas Fixadas Clicáveis no menu do CommandSnap."
           }
         }
       }
@@ -5287,6 +6069,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Janela"
+          }
+        }
+      }
+    },
+    "With Options": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With Options"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con opciones"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Com Opções"
           }
         }
       }
