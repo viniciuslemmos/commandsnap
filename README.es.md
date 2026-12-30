@@ -7,9 +7,9 @@
   </picture>
 </h1>
 
-**Captura sin límites.** Capturas de pantalla para Mac: nativas, ligeras y de código abierto.
+**Captura sin límites.** Capturas y grabación de pantalla para Mac: nativas, ligeras y de código abierto.
 
-**[Descargar para Mac](https://github.com/viniciuslemmos/commandsnap/releases/latest)** · Gratis. macOS 14 o posterior, Apple Silicon e Intel.
+**[Descargar para Mac](https://github.com/viniciuslemmos/commandsnap/releases/latest)** · **[Sitio web: commandsnap.app](https://commandsnap.app/es/)** · Gratis. macOS 14 o posterior, Apple Silicon e Intel.
 
 ![Editor de CommandSnap con una captura anotada](docs/images/editor-es.webp)
 

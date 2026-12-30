@@ -7,9 +7,9 @@
   </picture>
 </h1>
 
-**Capture without limits.** Native, lightweight, open-source screenshots for Mac.
+**Capture without limits.** Native, lightweight, open-source screenshots and screen recording for Mac.
 
-**[Download for Mac](https://github.com/viniciuslemmos/commandsnap/releases/latest)** · Free. macOS 14 or later, Apple silicon and Intel.
+**[Download for Mac](https://github.com/viniciuslemmos/commandsnap/releases/latest)** · **[Website: commandsnap.app](https://commandsnap.app/)** · Free. macOS 14 or later, Apple silicon and Intel.
 
 ![CommandSnap editor with an annotated capture](docs/images/editor-en.webp)
 
